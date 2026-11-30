@@ -3063,7 +3063,7 @@ async function sendMessage(text) {
 
 fetch('https://kefir-push.kotoff-super1.workers.dev', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'text/plain' },
     body: JSON.stringify({ roomId: currentRoomId, senderId: userId })
 }).catch(() => {});
 
