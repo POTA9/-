@@ -3061,11 +3061,7 @@ async function sendMessage(text) {
 
         const newMessageRef = await db.ref(`rooms/${currentRoomId}/messages`).push(messageObj);
 
-fetch('https://kefir-push.kotoff-super1.workers.dev', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ roomId: currentRoomId, senderId: userId })
-}).catch(() => {});
+
 
 
         
