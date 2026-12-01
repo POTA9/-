@@ -3222,7 +3222,26 @@ async function switchRoom(roomId) {
     chatHeader.style.display = 'flex';
     inputArea.style.display = 'flex';
     emptyState.style.display = 'none';
-    currentRoomName.textContent = room.name || `Комната ${roomId}`;
+ const savedRooms = loadSavedRooms();
+    const freshName = savedRooms[roomId]?.name || room.name || `Комната ${roomId}`;
+    room.name = freshName;
+    currentRoomName.textContent = freshName;
+
+    const roomItemEl = document.querySelector(`.room-item[data-room-id="${roomId}"]`);
+    if (roomItemEl) {
+        const roomNameEl = roomItemEl.querySelector('.room-name span:first-child');
+        if (roomNameEl) {
+            roomNameEl.textContent = freshName;
+        }
+
+        const avatarEl = roomItemEl.querySelector('.room-avatar');
+        if (avatarEl) {
+            avatarEl.dataset.color = getAvatarColor(freshName);
+            if (avatarEl.firstChild && avatarEl.firstChild.nodeType === Node.TEXT_NODE) {
+                avatarEl.firstChild.textContent = freshName[0].toUpperCase();
+            }
+        }
+    }
 
     messagesContainer.innerHTML = '';
     cancelReply();
