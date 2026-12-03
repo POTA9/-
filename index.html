@@ -2109,45 +2109,21 @@ function updateRoomMessageIndicators(roomId) {
             }
 
             function closeSidebarNow() {
-    if (window.innerWidth <= 768) {
-        sidebar.classList.remove('open');
-        sidebarOverlay.classList.remove('active');
-        document.body.style.overflow = '';
-    }
-}
+                if (window.innerWidth <= 768) {
+                    sidebar.classList.remove('open');
+                    sidebarOverlay.classList.remove('active');
+                    document.body.style.overflow = '';
+                }
+            }
 
-function openSidebar() {
-    if (window.innerWidth <= 768) {
-        sidebar.classList.add('open');
-        sidebarOverlay.classList.add('active');
-        document.body.style.overflow = 'hidden';
-    }
-}
-
-function closeSidebarNow() {
-    if (window.innerWidth <= 768) {
-        sidebar.classList.remove('open');
-        sidebarOverlay.classList.remove('active');
-        document.body.style.overflow = '';
-    }
-}
-
-function closeSidebar() {
-    if (isAnyRoomDragging || justFinishedRoomDrag) return;
-    closeSidebarNow();
-}
-
-function toggleSidebar() {
-    if (sidebar.classList.contains('open')) {
-        closeSidebarNow();
-    } else {
-        openSidebar();
-    }
-}
+            function closeSidebar() {
+                if (isAnyRoomDragging || justFinishedRoomDrag) return;
+                closeSidebarNow();
+            }
 
             function toggleSidebar() {
                 if (sidebar.classList.contains('open')) {
-                    closeSidebar();
+                    closeSidebarNow();
                 } else {
                     openSidebar();
                 }
@@ -2201,11 +2177,23 @@ document.addEventListener('click', (e) => {
     }
 });
 
+            // Cryptographically strong random string helper
+            function randomAlnum(length) {
+                const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+                const bytes = new Uint8Array(length);
+                window.crypto.getRandomValues(bytes);
+                let result = '';
+                for (let i = 0; i < length; i++) {
+                    result += chars[bytes[i] % chars.length];
+                }
+                return result;
+            }
+
             // Generate unique user ID
             function generateUserId() {
                 let userId = localStorage.getItem('userId');
                 if (!userId) {
-                    userId = 'user_' + Math.random().toString(36).substring(2, 15);
+                    userId = 'user_' + randomAlnum(14).toLowerCase();
                     localStorage.setItem('userId', userId);
                 }
                 return userId;
@@ -2244,7 +2232,7 @@ function getUserColor(userId) {
                 return Math.abs(hash) % 10;
             }
 
-            // Show confirmation dialog
+            // Show confirmation dialog (safe against XSS)
             function showConfirm(title, message, onConfirm) {
                 if (confirmDialog) confirmDialog.remove();
                 
@@ -2252,14 +2240,16 @@ function getUserColor(userId) {
                 confirmDialog.className = 'confirm-dialog';
                 confirmDialog.innerHTML = `
                     <div class="confirm-content">
-                        <h3>${title}</h3>
-                        <p>${message}</p>
+                        <h3></h3>
+                        <p></p>
                         <div class="confirm-buttons">
                             <button class="confirm-btn yes">Да, удалить</button>
                             <button class="confirm-btn no">Отмена</button>
                         </div>
                     </div>
                 `;
+                confirmDialog.querySelector('h3').textContent = title;
+                confirmDialog.querySelector('p').textContent = message;
                 
                 document.body.appendChild(confirmDialog);
                 
@@ -2305,7 +2295,7 @@ function getUserColor(userId) {
 
             // Generate room ID
             function generateRoomId() {
-                return Math.random().toString(36).substring(2, 8).toUpperCase();
+                return randomAlnum(8);
             }
 
             // Crypto functions
@@ -2388,89 +2378,7 @@ function getMessageSizeInBytes(message) {
     
     return Math.ceil(totalBytes);
 }
-// ========== ГЛОБАЛЬНАЯ ОЧИСТКА ПО РАЗМЕРУ ==========
-// Глобальная очистка для ВСЕХ комнат (лимит 900 МБ)
-async function globalCleanupBySize(maxSizeMB = 900) {
-    try {
-        const maxSizeBytes = maxSizeMB * 1024 * 1024; // 900 МБ в байтах
-        console.log(`🔍 Запуск глобальной очистки... Лимит: ${maxSizeMB} МБ`);
-        
-        const roomsSnapshot = await db.ref('rooms').once('value');
-        
-        if (!roomsSnapshot.exists()) {
-            console.log('Нет комнат для очистки');
-            return;
-        }
-        
-        // Собираем ВСЕ сообщения из ВСЕХ комнат
-        const allMessages = [];
-        let totalSize = 0;
-        
-        roomsSnapshot.forEach((roomSnapshot) => {
-            const roomId = roomSnapshot.key;
-            const messagesSnapshot = roomSnapshot.child('messages');
-            
-            if (messagesSnapshot.exists()) {
-                messagesSnapshot.forEach((msgSnapshot) => {
-                    const msg = msgSnapshot.val();
-                    const size = getMessageSizeInBytes(msg);
-                    
-                    allMessages.push({
-                        key: msgSnapshot.key,
-                        roomId: roomId,
-                        timestamp: msg.ts || 0,
-                        size: size
-                    });
-                    
-                    totalSize += size;
-                });
-            }
-        });
-        
-        const totalSizeMB = (totalSize / 1024 / 1024).toFixed(2);
-        console.log(`📊 ВСЕГО: ${allMessages.length} сообщений, ${totalSizeMB} МБ`);
-        
-        // Если превышен глобальный лимит
-        if (totalSize > maxSizeBytes) {
-            // Сортируем ВСЕ сообщения по времени (от старых к новым)
-            allMessages.sort((a, b) => a.timestamp - b.timestamp);
-            
-            const updates = {};
-            let sizeToRemove = totalSize - maxSizeBytes;
-            let removedSize = 0;
-            let removedCount = 0;
-            
-            console.log(`⚠️ Превышение на ${(sizeToRemove/1024/1024).toFixed(2)} МБ. Удаляем старые сообщения...`);
-            
-            // Удаляем самые старые сообщения из любых комнат
-            for (const msg of allMessages) {
-                if (removedSize >= sizeToRemove) break;
-                
-                updates[`rooms/${msg.roomId}/messages/${msg.key}`] = null;
-                removedSize += msg.size;
-                removedCount++;
-            }
-            
-            if (removedCount > 0) {
-                await db.ref().update(updates);
-                const removedSizeMB = (removedSize/1024/1024).toFixed(2);
-                const newTotalMB = ((totalSize - removedSize)/1024/1024).toFixed(2);
-                
-                console.log(`🧹 Глобальная очистка: удалено ${removedCount} старых сообщений (${removedSizeMB} МБ)`);
-                console.log(`📈 Теперь всего: ${newTotalMB} МБ`);
-                
-                // Показываем уведомление пользователю
-                if (typeof showStatus === 'function') {
-                    showStatus(`🧹 База данных: ${totalSizeMB} МБ, очищено ${removedCount} сообщений`);
-                }
-            }
-        } else {
-            console.log(`✅ Лимит не превышен. Использовано: ${totalSizeMB} МБ из ${maxSizeMB} МБ`);
-        }
-    } catch (error) {
-        console.error('Ошибка глобальной очистки:', error);
-    }
-}
+// Локальная очистка выполняется только по своим комнатам (без скачивания всей БД)
 
 
 // ========== ОЧИСТКА ДЛЯ КАЖДОЙ КОМНАТЫ ПО РАЗМЕРУ (ЛИМИТ 50 МБ) ==========
@@ -2549,23 +2457,17 @@ async function roomCleanupBySize(roomId, maxSizeMB = 50) {
     }
 }
 
-// ========== ПРОВЕРКА ВСЕХ КОМНАТ НА ПРЕВЫШЕНИЕ ЛИМИТА 50 МБ ==========
+// ========== ПРОВЕРКА СВОИХ КОМНАТ НА ПРЕВЫШЕНИЕ ЛИМИТА 50 МБ ==========
 async function checkAllRoomsSize() {
     try {
-        const roomsSnapshot = await db.ref('rooms').once('value');
-        
-        if (!roomsSnapshot.exists()) {
-            console.log('Нет комнат для проверки');
-            return;
-        }
-        
         const savedRooms = loadSavedRooms();
-        
-        // Проверяем только комнаты, сохраненные у пользователя
-        for (const roomId of Object.keys(savedRooms)) {
+        const roomIds = Object.keys(savedRooms);
+        if (roomIds.length === 0) return;
+
+        // Проверяем точечно только комнаты пользователя, не запрашивая весь узел rooms
+        for (const roomId of roomIds) {
             await roomCleanupBySize(roomId, 50);
         }
-        
     } catch (error) {
         console.error('Ошибка проверки комнат:', error);
     }
@@ -2853,10 +2755,9 @@ latestSeenTsByRoom.delete(roomId);
                     messagesContainer.innerHTML = '<div class="empty-state" id="emptyState"><i class="fas fa-comments"></i><h3>Выберите чат или создайте новый</h3><p>Все сообщения защищены сквозным шифрованием</p></div>';
                     
                     // Clean up Firebase listeners
-                    if (messagesRef) messagesRef.off();
+                    detachCurrentMessagesListener();
                     if (peerPresenceRef) peerPresenceRef.off();
                     if (roomPresenceRef) roomPresenceRef.off();
-                    if (currentMessagesListener) currentMessagesListener();
                 }
                 
                 showStatus('🗑️ Чат удален');
@@ -3050,24 +2951,20 @@ async function sendMessage(text) {
             delivered: isDelivered
         };
         
-        // Если это ответ на сообщение - добавляем поле replyTo
+        // Если это ответ на сообщение - шифруем текст цитаты перед отправкой
         if (replyToMessage) {
+            const encryptedReplyText = await encryptMessage(replyToMessage.text, cryptoKey);
             messageObj.replyTo = {
                 id: replyToMessage.id,
-                text: replyToMessage.text,
+                text: encryptedReplyText,
+                encrypted: true,
                 from: replyToMessage.from
             };
         }
 
-        const newMessageRef = await db.ref(`rooms/${currentRoomId}/messages`).push(messageObj);
+        await db.ref(`rooms/${currentRoomId}/messages`).push(messageObj);
 
-
-
-
-        
-        if (navigator.onLine) {
-
-        } else {
+        if (!navigator.onLine) {
             showStatus('📦 Сообщение сохранено и будет доставлено при подключении');
         }
         
@@ -3103,19 +3000,19 @@ function addRoomToUI(roomId, keyBase64, name, lastMsg = '', lastTime = Date.now(
     const avatarColor = getAvatarColor(name || roomId);
 
     
+    const safeDisplayName = name || 'Без названия';
+    const initialChar = (name || roomId)[0].toUpperCase();
     roomEl.innerHTML = `
         <div class="room-avatar" data-color="${avatarColor}" style="position: relative;">
-            ${(name || roomId)[0].toUpperCase()}
+            <span class="room-avatar-letter"></span>
             <span class="room-online-indicator offline"></span>
         </div>
         <div class="room-info">
             <div class="room-name">
-                <span>${name || 'Без названия'}</span>
+                <span class="room-title-text"></span>
                 <span class="room-time">${new Date(lastTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
             </div>
-            <div class="room-last-message">
-                ${lastMsg || 'Нет сообщений'}
-            </div>
+            <div class="room-last-message"></div>
         </div>
         <div class="room-actions">
             <button class="room-action-btn copy-key" title="Копировать ключ комнаты">
@@ -3126,6 +3023,9 @@ function addRoomToUI(roomId, keyBase64, name, lastMsg = '', lastTime = Date.now(
             </button>
         </div>
     `;
+    roomEl.querySelector('.room-avatar-letter').textContent = initialChar;
+    roomEl.querySelector('.room-title-text').textContent = safeDisplayName;
+    roomEl.querySelector('.room-last-message').textContent = lastMsg || 'Нет сообщений';
     
     // Добавляем стили для новых индикаторов
   
@@ -3237,8 +3137,9 @@ async function switchRoom(roomId) {
         const avatarEl = roomItemEl.querySelector('.room-avatar');
         if (avatarEl) {
             avatarEl.dataset.color = getAvatarColor(freshName);
-            if (avatarEl.firstChild && avatarEl.firstChild.nodeType === Node.TEXT_NODE) {
-                avatarEl.firstChild.textContent = freshName[0].toUpperCase();
+            const letterEl = avatarEl.querySelector('.room-avatar-letter');
+            if (letterEl) {
+                letterEl.textContent = freshName[0].toUpperCase();
             }
         }
     }
@@ -3373,6 +3274,9 @@ async function loadMessages(roomId, key, loadMore = false) {
             for (let i = 0; i < messagesArray.length; i++) {
                 const msg = messagesArray[i];
                 const decrypted = await decryptMessage(msg.data, key);
+                if (msg.replyTo && msg.replyTo.encrypted && msg.replyTo.text) {
+                    msg.replyTo = { ...msg.replyTo, text: await decryptMessage(msg.replyTo.text, key), encrypted: false };
+                }
                 const isOwn = msg.from === userId;
                 const messageElement = createMessageElement(
                     decrypted, isOwn, msg.ts, msg.delivered || false,
@@ -3396,6 +3300,9 @@ async function loadMessages(roomId, key, loadMore = false) {
             // ПЕРВАЯ ЗАГРУЗКА - добавляем в конец
             for (const msg of messagesArray) {
                 const decrypted = await decryptMessage(msg.data, key);
+                if (msg.replyTo && msg.replyTo.encrypted && msg.replyTo.text) {
+                    msg.replyTo = { ...msg.replyTo, text: await decryptMessage(msg.replyTo.text, key), encrypted: false };
+                }
                 const isOwn = msg.from === userId;
                 addMessageToUI(decrypted, isOwn, msg.ts, msg.delivered || false, msg.id, msg.from, msg);
             }
@@ -3407,10 +3314,8 @@ async function loadMessages(roomId, key, loadMore = false) {
         
         if (hasMoreMessages && !allMessagesLoaded) {
             if (!loadMoreButton) {
-                
                 addLoadMoreButton();
             } else {
-                ;
                 loadMoreButton.style.display = 'flex';
             }
         } else {
@@ -3445,6 +3350,9 @@ function setupMessagesListener(roomId, key) {
 
         const isOwn = msg.from === userId;
         const decrypted = await decryptMessage(msg.data, key);
+        if (msg.replyTo && msg.replyTo.encrypted && msg.replyTo.text) {
+            msg.replyTo = { ...msg.replyTo, text: await decryptMessage(msg.replyTo.text, key), encrypted: false };
+        }
 
         if (!currentLastTimestamp || msg.ts > currentLastTimestamp) {
             addMessageToUI(decrypted, isOwn, msg.ts, msg.delivered || false, snapshot.key, msg.from, msg);
@@ -3704,29 +3612,11 @@ function setupGlobalPresence() {
     });
 
 
-const onlineCountEl = document.getElementById('onlineCount');
-    // Count total and online users with immediate updates
-globalPresenceRef.on('value', (snapshot) => {
-        if (!onlineCountEl) return;
-
-        if (snapshot && snapshot.exists()) {
-            const users = snapshot.val() || {};
-            const onlineUsers = Object.values(users).filter(u => u && u.online === true).length;
-            onlineCountEl.textContent = onlineUsers;
-        } else {
-            onlineCountEl.textContent = '0';
-        }
-    }, (error) => {
-        console.error('Error in global presence:', error);
-    });
-
-
-    // =========================================================================
-    // ДОБАВЛЯЕМ СЮДА: Глобальный слушатель статусов для боковой панели комнат
-    // =========================================================================
+    const onlineCountEl = document.getElementById('onlineCount');
+    // Единый слушатель глобального присутствия: общий счётчик + статусы комнат в сайдбаре
     globalPresenceRef.on('value', (snapshot) => {
         if (!snapshot || !snapshot.exists()) {
-            // Если ветка пуста, сбрасываем все комнаты в оффлайн (кроме текущей)
+            if (onlineCountEl) onlineCountEl.textContent = '0';
             if (rooms && rooms.forEach) {
                 rooms.forEach((_, roomId) => {
                     if (roomId !== currentRoomId && typeof updateRoomOnlineStatus === 'function') {
@@ -3737,41 +3627,32 @@ globalPresenceRef.on('value', (snapshot) => {
             return;
         }
 
-        const allStatuses = snapshot.val();
-        
-        // Карта для подсчета: roomId -> сколько ДРУГИХ пользователей сейчас там онлайн
+        const allStatuses = snapshot.val() || {};
+        if (onlineCountEl) {
+            const onlineUsers = Object.values(allStatuses).filter(u => u && u.online === true).length;
+            onlineCountEl.textContent = onlineUsers;
+        }
+
         const roomPeersCount = new Map();
-
-        // Пробегаемся по всем записям пользователей из глобальной ветки presence
         Object.entries(allStatuses).forEach(([uid, userData]) => {
-            // Обязательно пропускаем себя! Нам важно присутствие именно ДРУГИХ людей
             if (uid === userId) return;
-
-            // Если пользователь онлайн и у него заполнена комната
             if (userData && userData.online === true && userData.currentRoom) {
                 const rId = userData.currentRoom;
                 roomPeersCount.set(rId, (roomPeersCount.get(rId) || 0) + 1);
             }
         });
 
-        // Обновляем индикаторы в боковой панели
         if (rooms && rooms.forEach) {
             rooms.forEach((_, roomId) => {
-                // Текущую активную комнату, в которой ты сидишь, не трогаем!
                 if (roomId === currentRoomId) return;
-
-                // Если в этой комнате есть хотя бы один другой онлайн-пользователь
                 const activePeers = roomPeersCount.get(roomId) || 0;
-                const isAnyPeerOnline = activePeers > 0;
-
-                // Вызываем твою стандартную функцию отрисовки статуса в UI
                 if (typeof updateRoomOnlineStatus === 'function') {
-                    updateRoomOnlineStatus(roomId, isAnyPeerOnline);
+                    updateRoomOnlineStatus(roomId, activePeers > 0);
                 }
             });
         }
     }, (error) => {
-        console.error("Ошибка при чтении статусов для боковой панели:", error);
+        console.error('Error in global presence:', error);
     });
 } // <-- Конец функции setupGlobalPresence
 // Room presence setup with immediate updates
@@ -4149,27 +4030,10 @@ async function initialize() {
             await switchRoom(lastRoom[0]);
         }
         
-        // ========== ГЛОБАЛЬНАЯ ОЧИСТКА ПРИ ЗАПУСКЕ ==========
-        // Проверяем, когда была последняя очистка
-        const lastGlobalCleanup = localStorage.getItem('global_cleanup_900mb');
+        // ========== ОЧИСТКА ТОЛЬКО СВОИХ КОМНАТ (ЛИМИТ 50 МБ) ==========
         const now = Date.now();
-        
-        // Очищаем если:
-        // 1. Никогда не было очистки
-        // 2. Прошло больше 24 часов с последней очистки
-        if (!lastGlobalCleanup || now - parseInt(lastGlobalCleanup) > 86400000) { // 24 часа
-           
-            await globalCleanupBySize(900); // 900 МБ лимит
-            localStorage.setItem('global_cleanup_900mb', now.toString());
-        } else {
-            const hoursLeft = Math.round((86400000 - (now - parseInt(lastGlobalCleanup))) / 3600000);
-            
-        }
-        // ===================================================
-                const lastRoomsCleanup = localStorage.getItem('rooms_cleanup_50mb');
-        
+        const lastRoomsCleanup = localStorage.getItem('rooms_cleanup_50mb');
         if (!lastRoomsCleanup || now - parseInt(lastRoomsCleanup) > 3600000) { // Каждый час
-            console.log('🔄 Запуск проверки комнат (лимит 50 МБ)...');
             await checkAllRoomsSize();
             localStorage.setItem('rooms_cleanup_50mb', now.toString());
         }
@@ -4184,15 +4048,7 @@ async function initialize() {
 
 
 
-    function setupScrollLoader() {
-    messagesContainer.addEventListener('scroll', () => {
-        // Если скролл вверх и есть ещё сообщения и не идёт загрузка
-        if (messagesContainer.scrollTop === 0 && hasMoreMessages && !isLoadingMore && !allMessagesLoaded) {
-            // Загружаем ещё сообщения
-            loadMessages(currentRoomId, cryptoKey, true);
-        }
-    });
-}
+
 
 setupScrollHandler();
 
@@ -4218,10 +4074,12 @@ ensureAllRoomMenuListeners()
                     if (globalPresenceRef) globalPresenceRef.off();
                     if (roomPresenceRef) roomPresenceRef.off();
                     detachCurrentMessagesListener();
-                    menuLastMsgListeners.forEach((_, roomId) => {
-    detachMenuLastMessageListener(roomId);
-    
-});
+                    Array.from(menuLastMsgListeners.keys()).forEach((roomId) => {
+                        detachMenuLastMessageListener(roomId);
+                    });
+                    Array.from(backgroundAlertListeners.keys()).forEach((roomId) => {
+                        detachBackgroundAlertListener(roomId);
+                    });
 
 
                     // Удаляем обработчики свайпа
