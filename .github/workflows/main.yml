@@ -2,8 +2,8 @@ name: Firebase RTDB Cleanup
 
 on:
   schedule:
-    # Запуск каждые 6 часов (UTC)
-    - cron: '0 */6 * * *'
+    # Запуск 1-го и 15-го числа каждого месяца в 03:00 UTC (раз в ~2 недели)
+    - cron: '0 3 1,15 * *'
   workflow_dispatch: {}
 
 jobs:
@@ -25,6 +25,5 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_DATABASE_URL: https://messi-cfd69-default-rtdb.firebaseio.com
-          MAX_SIZE_MB: '900'
+          MAX_SIZE_MB: '500'
         run: node scripts/cleanup.js
-        
