@@ -2381,10 +2381,10 @@ function getMessageSizeInBytes(message) {
 // Локальная очистка выполняется только по своим комнатам (без скачивания всей БД)
 
 
-// ========== ОЧИСТКА ДЛЯ КАЖДОЙ КОМНАТЫ ПО РАЗМЕРУ (ЛИМИТ 50 МБ) ==========
-async function roomCleanupBySize(roomId, maxSizeMB = 50) {
+// ========== ОЧИСТКА ДЛЯ КАЖДОЙ КОМНАТЫ ПО РАЗМЕРУ (ЛИМИТ 15 МБ) ==========
+async function roomCleanupBySize(roomId, maxSizeMB = 15) {
     try {
-        const maxSizeBytes = maxSizeMB * 1024 * 1024; // 50 МБ в байтах
+        const maxSizeBytes = maxSizeMB * 1024 * 1024; // 15 МБ в байтах
         
         // Получаем все сообщения комнаты
         const messagesSnapshot = await db.ref(`rooms/${roomId}/messages`).once('value');
@@ -2457,7 +2457,7 @@ async function roomCleanupBySize(roomId, maxSizeMB = 50) {
     }
 }
 
-// ========== ПРОВЕРКА СВОИХ КОМНАТ НА ПРЕВЫШЕНИЕ ЛИМИТА 50 МБ ==========
+// ========== ПРОВЕРКА СВОИХ КОМНАТ НА ПРЕВЫШЕНИЕ ЛИМИТА 15 МБ ==========
 async function checkAllRoomsSize() {
     try {
         const savedRooms = loadSavedRooms();
@@ -2466,7 +2466,7 @@ async function checkAllRoomsSize() {
 
         // Проверяем точечно только комнаты пользователя, не запрашивая весь узел rooms
         for (const roomId of roomIds) {
-            await roomCleanupBySize(roomId, 50);
+            await roomCleanupBySize(roomId, 15);
         }
     } catch (error) {
         console.error('Ошибка проверки комнат:', error);
@@ -2977,7 +2977,7 @@ async function sendMessage(text) {
         
         if (messageCount % 10 === 0) {
             console.log(`📊 Проверка размера комнаты ${currentRoomId} (после ${messageCount} сообщений)`);
-            await roomCleanupBySize(currentRoomId, 50);
+            await roomCleanupBySize(currentRoomId, 15);
         }
                 setTimeout(() => {
             checkAndShowLoadMoreButton();
@@ -4030,10 +4030,10 @@ async function initialize() {
             await switchRoom(lastRoom[0]);
         }
         
-        // ========== ОЧИСТКА ТОЛЬКО СВОИХ КОМНАТ (ЛИМИТ 50 МБ) ==========
+        // ========== ОЧИСТКА ТОЛЬКО СВОИХ КОМНАТ (ЛИМИТ 15 МБ) ==========
         const now = Date.now();
         const lastRoomsCleanup = localStorage.getItem('rooms_cleanup_50mb');
-        if (!lastRoomsCleanup || now - parseInt(lastRoomsCleanup) > 3600000) { // Каждый час
+        if (!lastRoomsCleanup || now - parseInt(lastRoomsCleanup) > 86400000) { // Раз в сутки
             await checkAllRoomsSize();
             localStorage.setItem('rooms_cleanup_50mb', now.toString());
         }
