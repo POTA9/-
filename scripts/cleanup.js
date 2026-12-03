@@ -2,7 +2,7 @@ const admin = require('firebase-admin');
 
 const DATABASE_URL =
   process.env.FIREBASE_DATABASE_URL || 'https://messi-cfd69-default-rtdb.firebaseio.com';
-const MAX_SIZE_MB = Number(process.env.MAX_SIZE_MB || 900);
+const MAX_SIZE_MB = Number(process.env.MAX_SIZE_MB || 500);
 const MAX_SIZE_BYTES = MAX_SIZE_MB * 1024 * 1024;
 const BATCH_SIZE = 500;
 
