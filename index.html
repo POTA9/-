@@ -1618,6 +1618,8 @@ html, body {
             // State
             let rooms = new Map();
             let currentRoomId = null;
+            let activeSwitchRoomToken = 0;
+            let pendingAndroidRoomId = null;
             let cryptoKey = null;
             let messagesRef = null;
             let peerPresenceRef = null;
@@ -3096,6 +3098,7 @@ roomEl.addEventListener('click', (e) => {
 async function switchRoom(roomId) {
     const room = rooms.get(roomId);
     if (!room) return;
+    const switchToken = ++activeSwitchRoomToken;
     clearTabTitleIndicator();
     if (currentRoomId) {
         try {
@@ -3113,15 +3116,17 @@ async function switchRoom(roomId) {
             console.error('Error removing from previous room:', error);
         }
     }
+    if (switchToken !== activeSwitchRoomToken) return;
 
-    // Снимаем слушатели открытой комнаты (menuLastMsgListeners оставляем активными для всех комнат)
-// Снимаем слушатели только открытой комнаты (menuLastMsgListeners оставляем активными для всех комнат)
+    // Снимаем слушатели только открытой комнаты (menuLastMsgListeners оставляем активными для всех комнат)
     detachCurrentMessagesListener();
     if (peerPresenceRef) peerPresenceRef.off();
     if (roomPresenceRef) roomPresenceRef.off();
 
     currentRoomId = roomId;
-    cryptoKey = await importKey(room.keyBase64);
+    const importedKey = await importKey(room.keyBase64);
+    if (switchToken !== activeSwitchRoomToken) return;
+    cryptoKey = importedKey;
 
     // Восстанавливаем состояние для новой комнаты или создаём новое
     const savedState = roomsState.get(roomId);
@@ -3176,13 +3181,14 @@ async function switchRoom(roomId) {
 
     // Загружаем сообщения
     try {
-        await loadMessages(roomId, cryptoKey, false);
+        await loadMessages(roomId, importedKey, false, switchToken);
     } catch (error) {
         console.error('Error loading messages:', error);
     }
+    if (switchToken !== activeSwitchRoomToken) return;
 
     // Подключаем слушатели текущей комнаты
-    setupMessagesListener(roomId, cryptoKey);
+    setupMessagesListener(roomId, importedKey);
     setupRoomPresence(roomId);
 
     // Обновляем время последнего входа
@@ -3201,7 +3207,7 @@ async function switchRoom(roomId) {
     
     
     
-async function loadMessages(roomId, key, loadMore = false) {
+async function loadMessages(roomId, key, loadMore = false, switchToken = activeSwitchRoomToken) {
     try {
         if (isLoadingMore) return;
         
@@ -3230,6 +3236,10 @@ async function loadMessages(roomId, key, loadMore = false) {
         }
         
         const snapshot = await query.once('value');
+        if (currentRoomId !== roomId || (!loadMore && switchToken !== activeSwitchRoomToken)) {
+            isLoadingMore = false;
+            return;
+        }
         
         if (!snapshot || !snapshot.exists()) {
             hasMoreMessages = false;
@@ -3326,9 +3336,17 @@ async function loadMessages(roomId, key, loadMore = false) {
         } else {
             // ПЕРВАЯ ЗАГРУЗКА - добавляем в конец
             for (const msg of messagesArray) {
+                if (currentRoomId !== roomId || switchToken !== activeSwitchRoomToken) {
+                    isLoadingMore = false;
+                    return;
+                }
                 const decrypted = await decryptMessage(msg.data, key);
                 if (msg.replyTo && msg.replyTo.encrypted && msg.replyTo.text) {
                     msg.replyTo = { ...msg.replyTo, text: await decryptMessage(msg.replyTo.text, key), encrypted: false };
+                }
+                if (currentRoomId !== roomId || switchToken !== activeSwitchRoomToken) {
+                    isLoadingMore = false;
+                    return;
                 }
                 const isOwn = msg.from === userId;
                 addMessageToUI(decrypted, isOwn, msg.ts, msg.delivered || false, msg.id, msg.from, msg);
@@ -3361,12 +3379,79 @@ async function loadMessages(roomId, key, loadMore = false) {
     }
 }
 
+
+async function syncLatestMessagesOnWake() {
+    try {
+        db.goOnline();
+    } catch (_) {}
+    if (!currentRoomId || !cryptoKey) return;
+    const roomId = currentRoomId;
+    const key = cryptoKey;
+    try {
+        const snap = await db.ref(`rooms/${roomId}/messages`).orderByChild('ts').limitToLast(30).once('value');
+        if (currentRoomId !== roomId) return;
+
+        const activeIds = new Set();
+        const freshMessages = [];
+        if (snap && snap.exists()) {
+            snap.forEach((childSnap) => {
+                const val = childSnap.val();
+                if (val && val.data && !val.deleted) {
+                    activeIds.add(childSnap.key);
+                    freshMessages.push({ id: childSnap.key, ...val });
+                }
+            });
+        }
+        freshMessages.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+
+        // Remove messages that were deleted while app was paused/asleep
+        const minFreshTs = freshMessages.length > 0 ? (freshMessages[0].ts || 0) : 0;
+        const renderedEls = Array.from(messagesContainer.querySelectorAll('[data-message-id]'));
+        renderedEls.forEach((el) => {
+            const mId = el.dataset.messageId;
+            if (!mId) return;
+            if (!activeIds.has(mId)) {
+                // Only remove if within the latest window (or if room has no messages left)
+                if (freshMessages.length === 0 || (minFreshTs && (!currentLastTimestamp || minFreshTs <= currentLastTimestamp)) || renderedEls.length <= 30) {
+                    const wrapper = el.closest('.message-wrapper');
+                    if (wrapper) wrapper.remove();
+                }
+            }
+        });
+
+        // Add any missed messages that arrived while paused/asleep
+        let addedAny = false;
+        for (const msg of freshMessages) {
+            if (currentRoomId !== roomId) return;
+            if (document.querySelector(`[data-message-id="${msg.id}"]`)) continue;
+            const decrypted = await decryptMessage(msg.data, key);
+            if (msg.replyTo && msg.replyTo.encrypted && msg.replyTo.text) {
+                msg.replyTo = { ...msg.replyTo, text: await decryptMessage(msg.replyTo.text, key), encrypted: false };
+            }
+            if (currentRoomId !== roomId) return;
+            const isOwn = msg.from === userId;
+            addMessageToUI(decrypted, isOwn, msg.ts, msg.delivered || false, msg.id, msg.from, msg);
+            addedAny = true;
+            if (!isOwn && !msg.delivered) {
+                db.ref(`rooms/${roomId}/messages/${msg.id}/delivered`).set(true).catch(() => {});
+            }
+        }
+        if (addedAny) {
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            updateRoomMessageIndicators(roomId);
+        }
+    } catch (e) {
+        console.error('Wake sync error:', e);
+    }
+}
+
 function setupMessagesListener(roomId, key) {
     detachCurrentMessagesListener();
     messagesRef = db.ref(`rooms/${roomId}/messages`);
     const listenerStartedAt = Date.now();
 
     messagesAddedHandler = async (snapshot) => {
+        if (currentRoomId !== roomId) return;
         if (!snapshot || !snapshot.exists()) return;
 
         const msg = snapshot.val();
@@ -3446,6 +3531,11 @@ if (msg && msg.deleted) {
     messagesRemovedHandler = (snapshot) => {
         if (snapshot && snapshot.key) {
             revokeIncomingAlert(snapshot.key);
+            const messageElement = document.querySelector(`[data-message-id="${snapshot.key}"]`);
+            if (messageElement) {
+                const wrapper = messageElement.closest('.message-wrapper');
+                if (wrapper) wrapper.remove();
+            }
         }
         updateRoomMessageIndicators(roomId);
     };
@@ -4071,11 +4161,13 @@ async function initialize() {
         for (const roomId of rooms.keys()) {
             attachBackgroundAlertListener(roomId);
         }
-        // Переключаемся на последнюю использованную комнату
+        // Переключаемся на комнату из уведомления или на последнюю использованную
         if (Object.keys(savedRooms).length > 0) {
-            const lastRoom = Object.entries(savedRooms)
-                .sort((a, b) => b[1].lastAccessed - a[1].lastAccessed)[0];
-            await switchRoom(lastRoom[0]);
+            const targetRoomId = (pendingAndroidRoomId && savedRooms[pendingAndroidRoomId])
+                ? pendingAndroidRoomId
+                : Object.entries(savedRooms).sort((a, b) => b[1].lastAccessed - a[1].lastAccessed)[0][0];
+            pendingAndroidRoomId = null;
+            await switchRoom(targetRoomId);
         }
         
         // ========== ОЧИСТКА ТОЛЬКО СВОИХ КОМНАТ (ЛИМИТ 15 МБ) ==========
@@ -4160,6 +4252,7 @@ document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
         clearTabTitleIndicator();
         syncGlobalPresenceState();
+        syncLatestMessagesOnWake();
     }
 });
 
