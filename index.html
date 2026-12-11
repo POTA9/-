@@ -1637,6 +1637,23 @@ html, body {
                 }
                 return data.online === true;
             }
+
+            let isMyPresenceActiveInDB = false;
+            let myPresenceRoomInDB = null;
+
+            function syncGlobalPresenceState(force = false) {
+                if (!myGlobalPresenceRef) return;
+                const targetRoom = currentRoomId || null;
+                if (!force && isMyPresenceActiveInDB && myPresenceRoomInDB === targetRoom) {
+                    return;
+                }
+                myGlobalPresenceRef.onDisconnect().remove();
+                myGlobalPresenceRef.update({
+                    online: true,
+                    lastSeen: Date.now(),
+                    currentRoom: targetRoom
+                }).catch(error => console.error('Error updating global presence:', error));
+            }
 // Состояние для ответа на сообщение
 let replyToMessage = null; // { id, text, from, authorName }
 let roomsState = new Map();
@@ -2929,6 +2946,7 @@ function cancelReply() {
 // Обновленная функция отправки сообщения с поддержкой ответов
 async function sendMessage(text) {
     if (!currentRoomId || !cryptoKey || !text.trim()) return;
+    syncGlobalPresenceState();
 
     try {
         const encrypted = await encryptMessage(text, cryptoKey);
@@ -3635,6 +3653,8 @@ function setupGlobalPresence() {
     // Единый слушатель глобального присутствия: общий счётчик + статусы комнат в сайдбаре
     globalPresenceRef.on('value', (snapshot) => {
         if (!snapshot || !snapshot.exists()) {
+            isMyPresenceActiveInDB = false;
+            myPresenceRoomInDB = null;
             if (onlineCountEl) onlineCountEl.textContent = '0';
             if (rooms && rooms.forEach) {
                 rooms.forEach((_, roomId) => {
@@ -3647,6 +3667,10 @@ function setupGlobalPresence() {
         }
 
         const allStatuses = snapshot.val() || {};
+        const myConn = allStatuses[userId] && allStatuses[userId].connections && allStatuses[userId].connections[tabId];
+        isMyPresenceActiveInDB = Boolean(myConn && myConn.online === true);
+        myPresenceRoomInDB = isMyPresenceActiveInDB ? (myConn.currentRoom || null) : null;
+
         if (onlineCountEl) {
             const onlineUsers = Object.values(allStatuses).filter(isPresenceEntryOnline).length;
             onlineCountEl.textContent = onlineUsers;
@@ -3753,11 +3777,8 @@ function setupRoomPresence(roomId) {
                 // Update room online indicator
                 updateRoomOnlineStatus(roomId, otherOnlineCount > 0);
                 
-                // Update global presence with current room
-                if (myGlobalPresenceRef) {
-                    myGlobalPresenceRef.update({ currentRoom: roomId })
-                        .catch(error => console.error('Error updating global presence:', error));
-                }
+                // Update global presence with current room and keep online: true
+                syncGlobalPresenceState();
             } else {
                
                 roomOnlineCount.textContent = '0';
@@ -4138,11 +4159,13 @@ window.addEventListener('resize', () => {
 document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
         clearTabTitleIndicator();
+        syncGlobalPresenceState();
     }
 });
 
 window.addEventListener('focus', () => {
     clearTabTitleIndicator();
+    syncGlobalPresenceState();
 });
 
         })();
