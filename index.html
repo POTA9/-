@@ -1628,6 +1628,15 @@ html, body {
             let globalPresenceRef = null;
             let myGlobalPresenceRef = null;
             let userId = generateUserId();
+            const tabId = 'tab_' + randomAlnum(10).toLowerCase();
+
+            function isPresenceEntryOnline(data) {
+                if (!data) return false;
+                if (data.connections && typeof data.connections === 'object') {
+                    return Object.values(data.connections).some(c => c && c.online === true);
+                }
+                return data.online === true;
+            }
 // Состояние для ответа на сообщение
 let replyToMessage = null; // { id, text, from, authorName }
 let roomsState = new Map();
@@ -2730,7 +2739,7 @@ knownLastMessageKeyByRoom.delete(roomId);
 latestSeenTsByRoom.delete(roomId);
 
                   if (roomId) {
-        db.ref(`rooms/${roomId}/presence/${userId}`).remove()
+        db.ref(`rooms/${roomId}/presence/${userId}/connections/${tabId}`).remove()
             .catch(error => console.error('Error removing presence on room delete:', error));
     }
                 // Remove from Map
@@ -2797,7 +2806,7 @@ async function markMessagesAsDelivered(roomId) {
         if (presenceSnap.exists()) {
             const users = presenceSnap.val() || {};
             Object.entries(users).forEach(([id, data]) => {
-                if (data && data.online === true) {
+                if (isPresenceEntryOnline(data)) {
                     onlineUserIds.add(id);
                     anyoneOnline = true;
                 }
@@ -2931,7 +2940,7 @@ async function sendMessage(text) {
             if (presenceSnap.exists()) {
                 const users = presenceSnap.val() || {};
                 otherOnlineCount = Object.entries(users)
-                    .filter(([id, data]) => id !== userId && data && data.online === true)
+                    .filter(([id, data]) => id !== userId && isPresenceEntryOnline(data))
                     .length;
             }
         } catch (e) {
@@ -3081,7 +3090,7 @@ async function switchRoom(roomId) {
                 });
             }
 
-            await db.ref(`rooms/${currentRoomId}/presence/${userId}`).remove();
+            await db.ref(`rooms/${currentRoomId}/presence/${userId}/connections/${tabId}`).remove();
         } catch (error) {
             console.error('Error removing from previous room:', error);
         }
@@ -3594,20 +3603,30 @@ function addMessageToUIBeginning(text, isOwn, timestamp, isDelivered, messageId,
 
 // Global presence setup
 function setupGlobalPresence() {
-    myGlobalPresenceRef = db.ref(`presence/${userId}`); // На основе твоего скриншота, ветка называется 'presence'
+    myGlobalPresenceRef = db.ref(`presence/${userId}/connections/${tabId}`);
     globalPresenceRef = db.ref('presence');
 
     // Listen to connection state
     connectedRef = db.ref('.info/connected');
     connectedRef.on('value', (snap) => {
         if (snap && snap.val() === true) {
-            // We're connected, set up presence
+            // We're connected, set up presence for this tab only
             myGlobalPresenceRef.onDisconnect().remove();
             myGlobalPresenceRef.set({
                 online: true,
                 lastSeen: Date.now(),
                 currentRoom: currentRoomId || null
             }).catch(error => console.error('Error setting presence:', error));
+
+            if (currentRoomId) {
+                const myRoomConnRef = db.ref(`rooms/${currentRoomId}/presence/${userId}/connections/${tabId}`);
+                myRoomConnRef.onDisconnect().remove();
+                myRoomConnRef.set({
+                    online: true,
+                    lastSeen: Date.now(),
+                    roomId: currentRoomId
+                }).catch(error => console.error('Error restoring room presence:', error));
+            }
         }
     });
 
@@ -3629,17 +3648,26 @@ function setupGlobalPresence() {
 
         const allStatuses = snapshot.val() || {};
         if (onlineCountEl) {
-            const onlineUsers = Object.values(allStatuses).filter(u => u && u.online === true).length;
+            const onlineUsers = Object.values(allStatuses).filter(isPresenceEntryOnline).length;
             onlineCountEl.textContent = onlineUsers;
         }
 
         const roomPeersCount = new Map();
         Object.entries(allStatuses).forEach(([uid, userData]) => {
-            if (uid === userId) return;
-            if (userData && userData.online === true && userData.currentRoom) {
-                const rId = userData.currentRoom;
-                roomPeersCount.set(rId, (roomPeersCount.get(rId) || 0) + 1);
+            if (uid === userId || !userData) return;
+            const activeRooms = new Set();
+            if (userData.connections && typeof userData.connections === 'object') {
+                Object.values(userData.connections).forEach((conn) => {
+                    if (conn && conn.online === true && conn.currentRoom) {
+                        activeRooms.add(conn.currentRoom);
+                    }
+                });
+            } else if (userData.online === true && userData.currentRoom) {
+                activeRooms.add(userData.currentRoom);
             }
+            activeRooms.forEach((rId) => {
+                roomPeersCount.set(rId, (roomPeersCount.get(rId) || 0) + 1);
+            });
         });
 
         if (rooms && rooms.forEach) {
@@ -3660,11 +3688,10 @@ function setupRoomPresence(roomId) {
     if (!roomId) return;
     
     try {
-        // Сначала удаляем старое присутствие из этой комнаты
-        db.ref(`rooms/${roomId}/presence/${userId}`).remove()
+        // Сначала удаляем старое присутствие только текущей вкладки в этой комнате
+        const myRoomPresenceRef = db.ref(`rooms/${roomId}/presence/${userId}/connections/${tabId}`);
+        myRoomPresenceRef.remove()
             .then(() => {
-                // Теперь устанавливаем новое
-                const myRoomPresenceRef = db.ref(`rooms/${roomId}/presence/${userId}`);
                 
                 // Set own presence immediately
                 myRoomPresenceRef.set({
@@ -3693,7 +3720,7 @@ function setupRoomPresence(roomId) {
                 // Получаем всех пользователей в комнате
                 const allUsers = Object.entries(users)
                     .map(([id, data]) => ({ id, ...data }))
-                    .filter(u => u.online === true);
+                    .filter(u => isPresenceEntryOnline(u));
                 
                 const onlineCount = allUsers.length;
                 
@@ -4065,7 +4092,7 @@ ensureAllRoomMenuListeners()
 
      const savedRooms = loadSavedRooms();
         for (const roomId of Object.keys(savedRooms)) {
-            db.ref(`rooms/${roomId}/presence/${userId}`).remove()
+            db.ref(`rooms/${roomId}/presence/${userId}/connections/${tabId}`).remove()
                 .catch(error => console.log(`Error removing from ${roomId}:`, error));
         }
 
