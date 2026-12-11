@@ -2,9 +2,9 @@
 
 **Кефир** — это одностраничный веб-мессенджер со сквозным шифрованием (E2EE) на базе Firebase Realtime Database. Ключи шифрования генерируются в браузере и сохраняются в `localStorage`, а на сервер отправляются уже зашифрованные данные.
 
-🔗 [Открыть Кефир](https://www.google.com/search?q=https%3A%2F%2Fpota9.github.io%2F-%2F)
+🔗 [Открыть Кефир](https://pota9.github.io/-/)
 
-🔗 [Кефир на Android](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2FPOTA9%2FKefir)
+🔗 [Кефир на Android](https://github.com/POTA9/Kefir)
 
 ## ✨ Возможности
 
