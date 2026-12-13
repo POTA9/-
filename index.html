@@ -3007,13 +3007,7 @@ async function sendMessage(text) {
         
         // Отменяем ответ после отправки
         cancelReply();
-                const messageCount = parseInt(localStorage.getItem(`msg_count_${currentRoomId}`) || '0') + 1;
-        localStorage.setItem(`msg_count_${currentRoomId}`, messageCount.toString());
-        
-        if (messageCount % 10 === 0) {
-            console.log(`📊 Проверка размера комнаты ${currentRoomId} (после ${messageCount} сообщений)`);
-            await roomCleanupBySize(currentRoomId, 15);
-        }
+
                 setTimeout(() => {
             checkAndShowLoadMoreButton();
         }, 200);
