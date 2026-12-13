@@ -1665,7 +1665,12 @@ let messagesAddedHandler = null;
 let messagesChangedHandler = null;
 let messagesRemovedHandler = null;
 
+let messagesAddedQuery = null;
 function detachCurrentMessagesListener() {
+    if (messagesAddedQuery && messagesAddedHandler) {
+        messagesAddedQuery.off('child_added', messagesAddedHandler);
+        messagesAddedQuery = null;
+    }
     if (!messagesRef) return;
     if (messagesAddedHandler) messagesRef.off('child_added', messagesAddedHandler);
     if (messagesChangedHandler) messagesRef.off('child_changed', messagesChangedHandler);
@@ -1851,7 +1856,8 @@ function detachBackgroundAlertListener(roomId) {
 
 
 // Добавьте эти переменные в начало скрипта, после других let переменных
-let currentLastTimestamp = null; // Для хранения временной метки последнего загруженного сообщения
+let currentLastTimestamp = null; // Временная метка самого старого загруженного сообщения
+let latestLoadedTimestamp = 0; // Временная метка самого нового загруженного сообщения
 let isLoadingMore = false; // Флаг загрузки
 let hasMoreMessages = true; // Флаг наличия ещё сообщений
 let allMessagesLoaded = false; // Флаг загрузки всех сообщений
@@ -3209,132 +3215,144 @@ async function switchRoom(roomId) {
     
 async function loadMessages(roomId, key, loadMore = false, switchToken = activeSwitchRoomToken) {
     try {
-        if (isLoadingMore) return;
-        
+        if (loadMore && isLoadingMore) return;
+
         if (!loadMore) {
+            isLoadingMore = false;
             messagesContainer.innerHTML = '';
             currentLastTimestamp = null;
+            latestLoadedTimestamp = 0;
             hasMoreMessages = true;
             allMessagesLoaded = false;
-            
+
             if (loadMoreButton) {
                 loadMoreButton.remove();
                 loadMoreButton = null;
             }
         }
-        
+
         isLoadingMore = true;
-        
-        // Строим запрос
-        let query = db.ref(`rooms/${roomId}/messages`).orderByChild('ts').limitToLast(30);
-        
-        if (loadMore && currentLastTimestamp) {
+        const pageSize = 30;
+        let query = db.ref(`rooms/${roomId}/messages`).orderByChild('ts').limitToLast(pageSize);
+
+        if (loadMore && currentLastTimestamp !== null) {
             query = db.ref(`rooms/${roomId}/messages`)
                 .orderByChild('ts')
-                .endAt(currentLastTimestamp - 1)
-                .limitToLast(30);
+                .endAt(currentLastTimestamp)
+                .limitToLast(pageSize + 10);
         }
-        
+
         const snapshot = await query.once('value');
-        if (currentRoomId !== roomId || (!loadMore && switchToken !== activeSwitchRoomToken)) {
+        if (currentRoomId !== roomId || switchToken !== activeSwitchRoomToken) {
             isLoadingMore = false;
             return;
         }
-        
+
         if (!snapshot || !snapshot.exists()) {
             hasMoreMessages = false;
             allMessagesLoaded = true;
             isLoadingMore = false;
-            
             if (loadMoreButton) {
                 loadMoreButton.remove();
                 loadMoreButton = null;
             }
             return;
         }
-        
+
+        const rawList = [];
         const messagesArray = [];
         snapshot.forEach((childSnapshot) => {
             const msg = childSnapshot.val();
-            if (msg && msg.data && !msg.deleted) {
-                messagesArray.push({
-                    id: childSnapshot.key,
-                    ...msg
-                });
+            if (!msg) return;
+            rawList.push({ id: childSnapshot.key, ...msg });
+            if (msg.data && !msg.deleted) {
+                if (!loadMore || !document.querySelector(`[data-message-id="${childSnapshot.key}"]`)) {
+                    messagesArray.push({
+                        id: childSnapshot.key,
+                        ...msg
+                    });
+                }
             }
         });
-        
-        // Сортируем по времени (от старых к новым)
+
+        rawList.sort((a, b) => (a.ts || 0) - (b.ts || 0));
         messagesArray.sort((a, b) => (a.ts || 0) - (b.ts || 0));
-        
-        // Сохраняем timestamp самого старого загруженного сообщения
-        if (messagesArray.length > 0 && !loadMore) {
+
+        const oldestRawTs = rawList.length > 0 ? (rawList[0].ts || null) : null;
+        if (messagesArray.length > 0) {
             currentLastTimestamp = messagesArray[0].ts;
-        } else if (messagesArray.length > 0 && loadMore) {
-            currentLastTimestamp = messagesArray[0].ts;
+            const newestTs = messagesArray[messagesArray.length - 1].ts || 0;
+            if (newestTs > latestLoadedTimestamp) latestLoadedTimestamp = newestTs;
+        } else if (oldestRawTs !== null) {
+            currentLastTimestamp = oldestRawTs;
         }
-        
-        // Проверяем, есть ли ещё старые сообщения
-        if (currentLastTimestamp) {
+
+        if (currentLastTimestamp !== null && rawList.length >= (loadMore ? pageSize + 1 : pageSize)) {
             const checkQuery = await db.ref(`rooms/${roomId}/messages`)
                 .orderByChild('ts')
                 .endAt(currentLastTimestamp - 1)
                 .limitToLast(1)
                 .once('value');
-            
             hasMoreMessages = checkQuery.exists() && checkQuery.numChildren() > 0;
             allMessagesLoaded = !hasMoreMessages;
-            
-            
+        } else if (currentLastTimestamp !== null && !loadMore && rawList.length >= pageSize) {
+            const checkQuery = await db.ref(`rooms/${roomId}/messages`)
+                .orderByChild('ts')
+                .endAt(currentLastTimestamp - 1)
+                .limitToLast(1)
+                .once('value');
+            hasMoreMessages = checkQuery.exists() && checkQuery.numChildren() > 0;
+            allMessagesLoaded = !hasMoreMessages;
         } else {
             hasMoreMessages = false;
             allMessagesLoaded = true;
         }
-        
-        // Сохраняем состояние
+
+        if (currentRoomId !== roomId || switchToken !== activeSwitchRoomToken) {
+            isLoadingMore = false;
+            return;
+        }
+
         roomsState.set(roomId, {
             lastTimestamp: currentLastTimestamp,
             hasMore: hasMoreMessages,
             allLoaded: allMessagesLoaded
         });
-        
-        // Добавляем сообщения в UI
+
         if (loadMore) {
-            // ПОДГРУЗКА СТАРЫХ СООБЩЕНИЙ
-            // Сохраняем позицию скролла
             const oldScrollHeight = messagesContainer.scrollHeight;
             const oldScrollTop = messagesContainer.scrollTop;
-            
-            // ВАЖНО: Добавляем сообщения в ПРАВИЛЬНОМ порядке (от старых к новым)
-            // messagesArray уже отсортирован от старых к новым
-            // Добавляем их по порядку в начало контейнера
+            const fragment = document.createDocumentFragment();
+
             for (let i = 0; i < messagesArray.length; i++) {
                 const msg = messagesArray[i];
                 const decrypted = await decryptMessage(msg.data, key);
                 if (msg.replyTo && msg.replyTo.encrypted && msg.replyTo.text) {
                     msg.replyTo = { ...msg.replyTo, text: await decryptMessage(msg.replyTo.text, key), encrypted: false };
                 }
+                if (currentRoomId !== roomId || switchToken !== activeSwitchRoomToken) {
+                    isLoadingMore = false;
+                    return;
+                }
+                if (document.querySelector(`[data-message-id="${msg.id}"]`)) continue;
                 const isOwn = msg.from === userId;
                 const messageElement = createMessageElement(
                     decrypted, isOwn, msg.ts, msg.delivered || false,
                     msg.id, msg.from, msg
                 );
-                
-                // Вставляем перед кнопкой загрузки или в начало
-                if (loadMoreButton && messagesContainer.contains(loadMoreButton)) {
-                    messagesContainer.insertBefore(messageElement, loadMoreButton);
-                } else {
-                    messagesContainer.insertBefore(messageElement, messagesContainer.firstChild);
-                }
+                fragment.appendChild(messageElement);
             }
-            
-            // Восстанавливаем прокрутку
+
+            const firstMsg = messagesContainer.querySelector('.message-wrapper');
+            if (firstMsg) {
+                messagesContainer.insertBefore(fragment, firstMsg);
+            } else {
+                messagesContainer.appendChild(fragment);
+            }
+
             const newScrollHeight = messagesContainer.scrollHeight;
-            const heightDiff = newScrollHeight - oldScrollHeight;
-            messagesContainer.scrollTop = oldScrollTop + heightDiff;
-            
+            messagesContainer.scrollTop = oldScrollTop + (newScrollHeight - oldScrollHeight);
         } else {
-            // ПЕРВАЯ ЗАГРУЗКА - добавляем в конец
             for (const msg of messagesArray) {
                 if (currentRoomId !== roomId || switchToken !== activeSwitchRoomToken) {
                     isLoadingMore = false;
@@ -3353,32 +3371,24 @@ async function loadMessages(roomId, key, loadMore = false, switchToken = activeS
             }
             messagesContainer.scrollTop = messagesContainer.scrollHeight;
         }
-        
-        // Управляем кнопкой
-        
-        
+
         if (hasMoreMessages && !allMessagesLoaded) {
             if (!loadMoreButton) {
                 addLoadMoreButton();
             } else {
                 loadMoreButton.style.display = 'flex';
             }
-        } else {
-            if (loadMoreButton) {
-                
-                loadMoreButton.remove();
-                loadMoreButton = null;
-            }
+        } else if (loadMoreButton) {
+            loadMoreButton.remove();
+            loadMoreButton = null;
         }
-        
+
         isLoadingMore = false;
-        
     } catch (error) {
         console.error('Error loading messages:', error);
         isLoadingMore = false;
     }
 }
-
 
 async function syncLatestMessagesOnWake() {
     try {
@@ -3423,6 +3433,7 @@ async function syncLatestMessagesOnWake() {
         let addedAny = false;
         for (const msg of freshMessages) {
             if (currentRoomId !== roomId) return;
+            if (currentLastTimestamp !== null && (msg.ts || 0) < currentLastTimestamp) continue;
             if (document.querySelector(`[data-message-id="${msg.id}"]`)) continue;
             const decrypted = await decryptMessage(msg.data, key);
             if (msg.replyTo && msg.replyTo.encrypted && msg.replyTo.text) {
@@ -3459,14 +3470,19 @@ function setupMessagesListener(roomId, key) {
 
         const existingMessage = document.querySelector(`[data-message-id="${snapshot.key}"]`);
         if (existingMessage) return;
+        if (currentLastTimestamp !== null && (msg.ts || 0) < currentLastTimestamp) return;
+        if (latestLoadedTimestamp > 0 && (msg.ts || 0) < latestLoadedTimestamp) return;
 
         const isOwn = msg.from === userId;
         const decrypted = await decryptMessage(msg.data, key);
         if (msg.replyTo && msg.replyTo.encrypted && msg.replyTo.text) {
             msg.replyTo = { ...msg.replyTo, text: await decryptMessage(msg.replyTo.text, key), encrypted: false };
         }
+        if (currentRoomId !== roomId) return;
+        if (document.querySelector(`[data-message-id="${snapshot.key}"]`)) return;
 
-        if (!currentLastTimestamp || msg.ts > currentLastTimestamp) {
+        if (currentLastTimestamp === null || (msg.ts || 0) >= currentLastTimestamp) {
+            if ((msg.ts || 0) > latestLoadedTimestamp) latestLoadedTimestamp = msg.ts || 0;
             addMessageToUI(decrypted, isOwn, msg.ts, msg.delivered || false, snapshot.key, msg.from, msg);
 
             if (!isOwn && (msg.ts || 0) >= listenerStartedAt - 2000) {
@@ -3542,7 +3558,8 @@ if (msg && msg.deleted) {
 
     currentMessagesListener = messagesAddedHandler;
 
-    messagesRef.on('child_added', messagesAddedHandler);
+    messagesAddedQuery = latestLoadedTimestamp > 0 ? messagesRef.orderByChild('ts').startAt(latestLoadedTimestamp) : messagesRef;
+    messagesAddedQuery.on('child_added', messagesAddedHandler);
     messagesRef.on('child_changed', messagesChangedHandler);
     messagesRef.on('child_removed', messagesRemovedHandler);
 }
@@ -3553,6 +3570,7 @@ function createMessageElement(text, isOwn, timestamp, isDelivered, messageId, me
     // Создаём обёртку сообщения (своё справа, чужое слева)
     const wrapper = document.createElement('div');
     wrapper.className = `message-wrapper ${isOwn ? 'own' : 'other'}`;
+    wrapper.dataset.ts = String(timestamp || 0);
     
     // Контейнер для содержимого сообщения
     const contentDiv = document.createElement('div');
@@ -3688,7 +3706,25 @@ function createMessageElement(text, isOwn, timestamp, isDelivered, messageId, me
 // Эта функция создаёт сообщение и добавляет его в КОНЕЦ контейнера
 function addMessageToUI(text, isOwn, timestamp, isDelivered, messageId, messageFrom, msgData) {
     const messageElement = createMessageElement(text, isOwn, timestamp, isDelivered, messageId, messageFrom, msgData);
-    messagesContainer.appendChild(messageElement);
+    messageElement.dataset.ts = String(timestamp || 0);
+    const wrappers = messagesContainer.querySelectorAll('.message-wrapper');
+    let inserted = false;
+    for (let i = wrappers.length - 1; i >= 0; i--) {
+        const wTs = Number(wrappers[i].dataset.ts || 0);
+        if (wTs <= (timestamp || 0)) {
+            wrappers[i].after(messageElement);
+            inserted = true;
+            break;
+        }
+    }
+    if (!inserted) {
+        const firstMsg = messagesContainer.querySelector('.message-wrapper');
+        if (firstMsg) {
+            messagesContainer.insertBefore(messageElement, firstMsg);
+        } else {
+            messagesContainer.appendChild(messageElement);
+        }
+    }
     
     // Скроллим вниз только если это НОВОЕ сообщение (не при загрузке истории)
     const isNewMessage = timestamp > (currentLastTimestamp || 0);
@@ -4048,30 +4084,11 @@ function addLoadMoreButton() {
         button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Загрузка...';
         button.disabled = true;
         
-        const beforeCount = messagesContainer.querySelectorAll('.message-wrapper').length;
-        const oldScrollHeight = messagesContainer.scrollHeight;
-        const oldScrollTop = messagesContainer.scrollTop;
-        
-        await loadMessages(currentRoomId, cryptoKey, true);
-        
-        const afterCount = messagesContainer.querySelectorAll('.message-wrapper').length;
-        const loadedCount = afterCount - beforeCount;
-        
-        console.log(`📊 Загружено ${loadedCount} сообщений. Всего в чате: ${afterCount} сообщений`);
-        
-        if (loadMoreButton) {
-            loadMoreButton.remove();
-            loadMoreButton = null;
+        await loadMessages(currentRoomId, cryptoKey, true, activeSwitchRoomToken);
+        if (button && document.body.contains(button)) {
+            button.innerHTML = '<i class="fas fa-arrow-up"></i> Загрузить предыдущие сообщения';
+            button.disabled = false;
         }
-        
-        const newScrollHeight = messagesContainer.scrollHeight;
-        const heightDiff = newScrollHeight - oldScrollHeight;
-        messagesContainer.scrollTop = oldScrollTop + heightDiff;
-        
-        if (hasMoreMessages && !allMessagesLoaded) {
-            addLoadMoreButton();
-        }
-        
         isLoading = false;
     };
     
@@ -4132,10 +4149,9 @@ function checkAndShowLoadMoreButton() {
             loadMoreButton.style.display = 'flex';
         }
     } else {
-        // Если не наверху - скрываем кнопку, но НЕ УДАЛЯЕМ
+        // Оставляем кнопку наверху ленты, чтобы чат не прыгал при прокрутке
         if (loadMoreButton) {
-            
-            loadMoreButton.style.display = 'none';
+            loadMoreButton.style.display = 'flex';
         }
     }
 }
