@@ -3414,12 +3414,15 @@ async function syncLatestMessagesOnWake() {
         // Remove messages that were deleted while app was paused/asleep
         const minFreshTs = freshMessages.length > 0 ? (freshMessages[0].ts || 0) : 0;
         const renderedEls = Array.from(messagesContainer.querySelectorAll('[data-message-id]'));
-        renderedEls.forEach((el) => {
+        renderedEls.forEach((el, idx) => {
             const mId = el.dataset.messageId;
             if (!mId) return;
             if (!activeIds.has(mId)) {
-                // Only remove if within the latest window (or if room has no messages left)
-                if (freshMessages.length === 0 || (minFreshTs && (!currentLastTimestamp || minFreshTs <= currentLastTimestamp)) || renderedEls.length <= 30) {
+                const elTs = Number(el.dataset.ts || 0);
+                const inLatestWindow = freshMessages.length === 0 ||
+                    (minFreshTs > 0 && elTs >= minFreshTs) ||
+                    idx >= Math.max(0, renderedEls.length - 30);
+                if (inLatestWindow) {
                     const wrapper = el.closest('.message-wrapper');
                     if (wrapper) wrapper.remove();
                 }
@@ -3592,6 +3595,7 @@ function createMessageElement(text, isOwn, timestamp, isDelivered, messageId, me
     if (messageId) {
         msgEl.dataset.messageId = messageId;
     }
+    msgEl.dataset.ts = String(timestamp || 0);
     
     // ----- ЦИТАТА (если это ответ на другое сообщение) -----
     if (msgData && msgData.replyTo) {
