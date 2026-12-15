@@ -3360,6 +3360,7 @@ async function loadMessages(roomId, key, loadMore = false, switchToken = activeS
                     isLoadingMore = false;
                     return;
                 }
+                if (messagesContainer.querySelector(`[data-message-id="${msg.id}"]`)) continue;
                 const isOwn = msg.from === userId;
                 addMessageToUI(decrypted, isOwn, msg.ts, msg.delivered || false, msg.id, msg.from, msg);
             }
@@ -3384,11 +3385,13 @@ async function loadMessages(roomId, key, loadMore = false, switchToken = activeS
     }
 }
 
+let isWakeSyncRunning = false;
 async function syncLatestMessagesOnWake() {
     try {
         db.goOnline();
     } catch (_) {}
-    if (!currentRoomId || !cryptoKey) return;
+    if (!currentRoomId || !cryptoKey || isLoadingMore || isWakeSyncRunning) return;
+    isWakeSyncRunning = true;
     const roomId = currentRoomId;
     const key = cryptoKey;
     try {
@@ -3434,6 +3437,7 @@ async function syncLatestMessagesOnWake() {
                 msg.replyTo = { ...msg.replyTo, text: await decryptMessage(msg.replyTo.text, key), encrypted: false };
             }
             if (currentRoomId !== roomId) return;
+            if (messagesContainer.querySelector(`[data-message-id="${msg.id}"]`)) continue;
             const isOwn = msg.from === userId;
             addMessageToUI(decrypted, isOwn, msg.ts, msg.delivered || false, msg.id, msg.from, msg);
             addedAny = true;
@@ -3447,6 +3451,8 @@ async function syncLatestMessagesOnWake() {
         }
     } catch (e) {
         console.error('Wake sync error:', e);
+    } finally {
+        isWakeSyncRunning = false;
     }
 }
 
@@ -3699,6 +3705,9 @@ function createMessageElement(text, isOwn, timestamp, isDelivered, messageId, me
 // ========== ФУНКЦИЯ ДОБАВЛЕНИЯ СООБЩЕНИЯ В ИНТЕРФЕЙС ==========
 // Эта функция создаёт сообщение и добавляет его в КОНЕЦ контейнера
 function addMessageToUI(text, isOwn, timestamp, isDelivered, messageId, messageFrom, msgData) {
+    if (messageId && messagesContainer.querySelector(`[data-message-id="${messageId}"]`)) {
+        return;
+    }
     const messageElement = createMessageElement(text, isOwn, timestamp, isDelivered, messageId, messageFrom, msgData);
     messageElement.dataset.ts = String(timestamp || 0);
     const wrappers = messagesContainer.querySelectorAll('.message-wrapper');
@@ -3727,6 +3736,9 @@ function addMessageToUI(text, isOwn, timestamp, isDelivered, messageId, messageF
     }
 }
 function addMessageToUIBeginning(text, isOwn, timestamp, isDelivered, messageId, messageFrom, msgData) {
+    if (messageId && messagesContainer.querySelector(`[data-message-id="${messageId}"]`)) {
+        return;
+    }
     const messageElement = createMessageElement(text, isOwn, timestamp, isDelivered, messageId, messageFrom, msgData);
     
     // Если есть кнопка "Загрузить ещё" - вставляем перед ней
