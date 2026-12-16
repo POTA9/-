@@ -2509,10 +2509,14 @@ async function checkAllRoomsSize() {
             // Save/load rooms
             function saveRoom(roomId, keyBase64, name) {
                 const saved = JSON.parse(localStorage.getItem('e2ee_rooms') || '{}');
+                const existingOrder = saved[roomId] && typeof saved[roomId].order === 'number'
+                    ? saved[roomId].order
+                    : Object.values(saved).reduce((max, r) => (r && typeof r.order === 'number' && r.order > max ? r.order : max), -1) + 1;
                 saved[roomId] = {
                     keyBase64,
                     name: name || `Комната ${roomId}`,
-                    lastAccessed: Date.now()
+                    lastAccessed: Date.now(),
+                    order: existingOrder
                 };
                 localStorage.setItem('e2ee_rooms', JSON.stringify(saved));
             }
@@ -4183,6 +4187,9 @@ async function initialize() {
 
         for (const [roomId, data] of sortedRooms) {
             addRoomToUI(roomId, data.keyBase64, data.name, 'Сохранено', data.lastAccessed);
+        }
+        if (sortedRooms.length > 0) {
+            saveRoomsOrderFromDOM();
         }
         for (const roomId of rooms.keys()) {
             attachBackgroundAlertListener(roomId);
