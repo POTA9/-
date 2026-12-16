@@ -3944,6 +3944,7 @@ function setupRoomPresence(roomId) {
                     const { key, keyBase64 } = await generateCryptoKey();
                     
                     const roomName = prompt('Название комнаты (необязательно):', `Чат ${roomId}`);
+                    if (roomName === null) return;
                     
                     saveRoom(roomId, keyBase64, roomName || `Чат ${roomId}`);
                     addRoomToUI(roomId, keyBase64, roomName || `Чат ${roomId}`, 'Создано', Date.now());
@@ -3989,6 +3990,7 @@ function setupRoomPresence(roomId) {
                     await importKey(keyBase64);
                     
                     const roomName = prompt('Название комнаты (необязательно):', `Чат ${roomId}`);
+                    if (roomName === null) return;
                     
                     saveRoom(roomId, keyBase64, roomName || `Чат ${roomId}`);
                     addRoomToUI(roomId, keyBase64, roomName || `Чат ${roomId}`, 'Подключено', Date.now());
