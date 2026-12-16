@@ -3191,9 +3191,10 @@ roomEl.addEventListener('click', (e) => {
     
     roomEl.querySelector('.delete').addEventListener('click', (e) => {
         e.stopPropagation();
+        const latestName = (rooms.get(roomId) && rooms.get(roomId).name) || name || roomId;
         showConfirm(
             'Удалить чат?',
-            `Вы уверены, что хотите удалить чат "${name || roomId}"? Это действие нельзя отменить.`,
+            `Вы уверены, что хотите удалить чат "${latestName}"? Это действие нельзя отменить.`,
             () => {
                 deleteRoom(roomId);
             }
