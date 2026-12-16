@@ -823,6 +823,33 @@ html, body {
             background: #2a2a4a;
         }
 
+        .confirm-btn.primary {
+            background: var(--accent);
+            color: white;
+        }
+
+        .confirm-btn.primary:hover {
+            background: var(--accent-hover);
+            transform: translateY(-2px);
+        }
+
+        .prompt-input {
+            width: 100%;
+            background: var(--bg-tertiary);
+            border: 1px solid rgba(123, 110, 246, 0.35);
+            border-radius: 28px;
+            padding: 14px 18px;
+            color: white;
+            font-size: 0.95rem;
+            margin-bottom: 20px;
+            outline: none;
+        }
+
+        .prompt-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(93, 78, 240, 0.2);
+        }
+
         /* Десктоп - поле ввода внизу, приложение на весь экран */
         @media (min-width: 769px) {
             .input-area {
@@ -2255,6 +2282,19 @@ function getUserColor(userId) {
 }
 
 
+            function getFirstGrapheme(str) {
+                const text = (str || '').trim();
+                if (!text) return '?';
+                if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+                    const seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+                    const first = seg.segment(text)[Symbol.iterator]().next();
+                    if (first && !first.done && first.value) {
+                        return first.value.segment.toUpperCase();
+                    }
+                }
+                return Array.from(text)[0].toUpperCase();
+            }
+
             // Generate avatar color based on room name
             function getAvatarColor(name) {
                 if (!name) return Math.floor(Math.random() * 10);
@@ -2296,6 +2336,74 @@ function getUserColor(userId) {
                 confirmDialog.querySelector('.no').addEventListener('click', () => {
                     confirmDialog.remove();
                     confirmDialog = null;
+                });
+            }
+
+            function showRoomNamePrompt(title, defaultValue = '', confirmLabel = 'ОК') {
+                return new Promise((resolve) => {
+                    const existing = document.getElementById('roomNamePromptDialog');
+                    if (existing) existing.remove();
+                    if (confirmDialog) {
+                        confirmDialog.remove();
+                        confirmDialog = null;
+                    }
+
+                    const modal = document.createElement('div');
+                    modal.className = 'confirm-dialog';
+                    modal.id = 'roomNamePromptDialog';
+                    modal.innerHTML = `
+                        <div class="confirm-content">
+                            <h3></h3>
+                            <p>Название комнаты (необязательно)</p>
+                            <input type="text" class="prompt-input" placeholder="Введите название..." autocomplete="off">
+                            <div class="confirm-buttons">
+                                <button class="confirm-btn primary" type="button"></button>
+                                <button class="confirm-btn no" type="button">Отмена</button>
+                            </div>
+                        </div>
+                    `;
+
+                    modal.querySelector('h3').textContent = title;
+                    const okBtn = modal.querySelector('.primary');
+                    okBtn.textContent = confirmLabel;
+                    const cancelBtn = modal.querySelector('.no');
+                    const input = modal.querySelector('.prompt-input');
+                    input.value = defaultValue || '';
+
+                    let settled = false;
+                    const close = (val) => {
+                        if (settled) return;
+                        settled = true;
+                        document.removeEventListener('keydown', onKeyDown);
+                        modal.remove();
+                        resolve(val);
+                    };
+
+                    const onKeyDown = (e) => {
+                        if (e.key === 'Escape') {
+                            e.preventDefault();
+                            close(null);
+                        }
+                    };
+
+                    document.addEventListener('keydown', onKeyDown);
+                    okBtn.addEventListener('click', () => close(input.value));
+                    cancelBtn.addEventListener('click', () => close(null));
+                    modal.addEventListener('click', (e) => {
+                        if (e.target === modal) close(null);
+                    });
+                    input.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            close(input.value);
+                        }
+                    });
+
+                    document.body.appendChild(modal);
+                    setTimeout(() => {
+                        input.focus();
+                        input.select();
+                    }, 20);
                 });
             }
 
@@ -3034,7 +3142,7 @@ function addRoomToUI(roomId, keyBase64, name, lastMsg = '', lastTime = Date.now(
 
     
     const safeDisplayName = name || 'Без названия';
-    const initialChar = (name || roomId)[0].toUpperCase();
+    const initialChar = getFirstGrapheme(name || roomId);
     roomEl.innerHTML = `
         <div class="room-avatar" data-color="${avatarColor}" style="position: relative;">
             <span class="room-avatar-letter"></span>
@@ -3175,7 +3283,7 @@ async function switchRoom(roomId) {
             avatarEl.dataset.color = getAvatarColor(freshName);
             const letterEl = avatarEl.querySelector('.room-avatar-letter');
             if (letterEl) {
-                letterEl.textContent = freshName[0].toUpperCase();
+                letterEl.textContent = getFirstGrapheme(freshName);
             }
         }
     }
@@ -3943,11 +4051,12 @@ function setupRoomPresence(roomId) {
                     const roomId = generateRoomId();
                     const { key, keyBase64 } = await generateCryptoKey();
                     
-                    const roomName = prompt('Название комнаты (необязательно):', `Чат ${roomId}`);
+                    const roomName = await showRoomNamePrompt('Новый чат', `Чат ${roomId}`, 'Создать');
                     if (roomName === null) return;
+                    const finalRoomName = roomName.trim() || `Чат ${roomId}`;
                     
-                    saveRoom(roomId, keyBase64, roomName || `Чат ${roomId}`);
-                    addRoomToUI(roomId, keyBase64, roomName || `Чат ${roomId}`, 'Создано', Date.now());
+                    saveRoom(roomId, keyBase64, finalRoomName);
+                    addRoomToUI(roomId, keyBase64, finalRoomName, 'Создано', Date.now());
                     
                     await db.ref(`rooms/${roomId}/messages`).set({});
                     await switchRoom(roomId);
@@ -3989,11 +4098,12 @@ function setupRoomPresence(roomId) {
                 try {
                     await importKey(keyBase64);
                     
-                    const roomName = prompt('Название комнаты (необязательно):', `Чат ${roomId}`);
+                    const roomName = await showRoomNamePrompt('Подключение к чату', `Чат ${roomId}`, 'Подключиться');
                     if (roomName === null) return;
+                    const finalRoomName = roomName.trim() || `Чат ${roomId}`;
                     
-                    saveRoom(roomId, keyBase64, roomName || `Чат ${roomId}`);
-                    addRoomToUI(roomId, keyBase64, roomName || `Чат ${roomId}`, 'Подключено', Date.now());
+                    saveRoom(roomId, keyBase64, finalRoomName);
+                    addRoomToUI(roomId, keyBase64, finalRoomName, 'Подключено', Date.now());
                     
                     await switchRoom(roomId);
                     joinKeyInput.value = '';
