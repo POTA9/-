@@ -1529,6 +1529,446 @@ html, body {
 .room-item.drag-over-bottom {
     border-bottom: 2px solid var(--accent);
 }
+
+        .reply-quote[data-reply-target] {
+            cursor: pointer;
+            transition: background 0.15s ease, transform 0.12s ease;
+        }
+        .reply-quote[data-reply-target]:hover {
+            filter: brightness(1.18);
+        }
+        .reply-quote[data-reply-target]:active {
+            transform: scale(0.99);
+        }
+        @keyframes replyFlashPulse {
+            0% { box-shadow: 0 0 0 0 rgba(96, 165, 250, 0.75); background-color: rgba(59, 130, 246, 0.32); }
+            50% { box-shadow: 0 0 0 8px rgba(96, 165, 250, 0.25); background-color: rgba(59, 130, 246, 0.22); }
+            100% { box-shadow: 0 0 0 0 rgba(96, 165, 250, 0); }
+        }
+        .message.reply-highlight {
+            animation: replyFlashPulse 1.5s ease-out;
+        }
+        /* ===== Закреплённое сообщение (сверху как в Telegram) ===== */
+        .pinned-bar {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 8px 18px;
+            background: rgba(20, 22, 40, 0.96);
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background 0.15s ease;
+            z-index: 9;
+        }
+        .pinned-bar.show { display: flex; }
+        .pinned-bar:hover { background: rgba(34, 38, 66, 0.96); }
+        .pinned-bar-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            flex: 1;
+        }
+        .pinned-bar-accent {
+            width: 3px;
+            height: 30px;
+            border-radius: 3px;
+            background: #3b82f6;
+            flex-shrink: 0;
+        }
+        .pinned-bar-body { min-width: 0; flex: 1; }
+        .pinned-bar-title {
+            font-size: 0.74rem;
+            font-weight: 600;
+            color: #60a5fa;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .pinned-bar-text {
+            font-size: 0.84rem;
+            color: var(--text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .pinned-bar-close {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: background 0.15s, color 0.15s;
+        }
+        .pinned-bar-close:hover { background: rgba(255,255,255,0.08); color: var(--text-primary); }
+
+        /* ===== Всплывающее меню по зажатию сообщения ===== */
+        .msg-ctx-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 9998;
+            display: none;
+        }
+        .msg-ctx-backdrop.show { display: block; }
+        .msg-ctx-menu {
+            position: fixed;
+            z-index: 9999;
+            min-width: 175px;
+            background: rgba(20, 20, 36, 0.98);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 14px;
+            padding: 6px;
+            box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(12px);
+            display: none;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .msg-ctx-menu.show { display: flex; }
+        .msg-ctx-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 10px 12px;
+            border: none;
+            border-radius: 10px;
+            background: transparent;
+            color: var(--text-primary);
+            font-size: 0.9rem;
+            text-align: left;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+        .msg-ctx-item i { width: 16px; text-align: center; color: #60a5fa; }
+        .msg-ctx-item:hover { background: rgba(255, 255, 255, 0.08); }
+        .msg-ctx-item.danger { color: #f87171; }
+        .msg-ctx-item.danger i { color: #f87171; }
+        .msg-ctx-item.danger:hover { background: rgba(248, 113, 113, 0.14); }
+
+        /* ===== Свайп для ответа ===== */
+        .message-wrapper {
+            position: relative;
+            touch-action: pan-y;
+        }
+        .swipe-reply-hint {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%) scale(0.5);
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: rgba(59, 130, 246, 0.25);
+            border: 1px solid rgba(96, 165, 250, 0.55);
+            color: #93c5fd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.12s ease, transform 0.12s ease;
+        }
+        .swipe-reply-hint.ready {
+            background: rgba(59, 130, 246, 0.85);
+            color: #fff;
+        }
+        .message-wrapper.is-swiping .message {
+            transition: none !important;
+        }
+        @media (hover: none), (pointer: coarse) {
+            .reply-message-btn { display: none !important; }
+        }
+        /* ===== P2P Вложения ===== */
+        .attach-btn {
+            width: 48px;
+            height: 48px;
+            min-width: 48px;
+            border-radius: 50%;
+            background: var(--bg-tertiary);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: var(--text-secondary);
+            font-size: 1.15rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease, transform 0.15s ease;
+            position: relative;
+            flex-shrink: 0;
+        }
+        .attach-btn.visible { display: flex; }
+        .attach-btn:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.28); color: var(--text-primary); }
+        .attach-btn:active { transform: scale(0.95); }
+        .attach-btn.p2p-live {
+            background: rgba(59, 130, 246, 0.2);
+            border-color: #3b82f6;
+            color: #60a5fa;
+            box-shadow: 0 0 14px rgba(59, 130, 246, 0.45);
+        }
+        .attach-btn.p2p-live:hover {
+            background: rgba(59, 130, 246, 0.3);
+            border-color: #60a5fa;
+            color: #93c5fd;
+            box-shadow: 0 0 18px rgba(59, 130, 246, 0.6);
+        }
+        .attach-badge {
+            position: absolute;
+            top: -4px;
+            right: -4px;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 4px;
+            border-radius: 10px;
+            background: var(--success);
+            color: #0b0b16;
+            font-size: 0.7rem;
+            font-weight: 800;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid var(--bg-primary);
+        }
+        .attach-badge.show { display: flex; }
+        .attachments-panel {
+            flex: 1;
+            display: none;
+            flex-direction: column;
+            background: var(--bg-primary);
+            overflow: hidden;
+        }
+        .attachments-panel.active { display: flex; }
+        .att-topbar {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: rgba(18, 18, 28, 0.9);
+            flex-shrink: 0;
+        }
+        .att-topbar-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+        .att-back-btn {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .att-back-btn:hover { border-color: var(--accent); }
+        .att-title { font-weight: 700; font-size: 1.05rem; white-space: nowrap; }
+        .att-p2p-pill {
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 20px;
+            background: rgba(255, 170, 0, 0.14);
+            color: var(--warning);
+            border: 1px solid rgba(255, 170, 0, 0.35);
+            white-space: nowrap;
+        }
+        .att-p2p-pill.live {
+            background: rgba(74, 233, 160, 0.14);
+            color: var(--success);
+            border-color: rgba(74, 233, 160, 0.4);
+        }
+        .att-send-zone {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            background: rgba(93, 78, 240, 0.06);
+            flex-shrink: 0;
+        }
+        .att-send-zone.dragover {
+            background: rgba(74, 233, 160, 0.14);
+            outline: 2px dashed var(--success);
+            outline-offset: -4px;
+        }
+        .att-cache-meter {
+            flex: 1;
+            min-width: 190px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .att-cache-text {
+            font-size: 0.84rem;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .att-cache-text strong { color: var(--text-primary); font-weight: 600; }
+        .att-cache-bar {
+            width: 100%;
+            max-width: 320px;
+            height: 6px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.08);
+            overflow: hidden;
+        }
+        .att-cache-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 4px;
+            background: #3b82f6;
+            transition: width 0.25s ease, background 0.25s ease;
+        }
+        .att-cache-fill.warn { background: #f59e0b; }
+        .att-cache-fill.crit { background: var(--danger); }
+        .att-card.remote {
+            border-style: dashed;
+            border-color: rgba(96, 165, 250, 0.45);
+            background: rgba(59, 130, 246, 0.05);
+        }
+        .att-act-btn.remote-dl {
+            border-color: rgba(59, 130, 246, 0.6);
+            color: #60a5fa;
+            background: rgba(59, 130, 246, 0.16);
+        }
+        .att-act-btn.remote-dl:hover {
+            border-color: #60a5fa;
+            color: #fff;
+            background: #3b82f6;
+        }
+        .att-card.pinned {
+            border-color: rgba(245, 158, 11, 0.55);
+            background: rgba(245, 158, 11, 0.06);
+        }
+        .att-act-btn.pin:hover { border-color: #f59e0b; color: #fbbf24; background: rgba(245, 158, 11, 0.14); }
+        .att-act-btn.pin.active {
+            border-color: #f59e0b;
+            color: #fbbf24;
+            background: rgba(245, 158, 11, 0.2);
+        }
+        .att-pick-btn {
+            background: var(--accent);
+            border: 1px solid #7f6eff;
+            color: #fff;
+            padding: 10px 18px;
+            border-radius: 24px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .att-pick-btn:hover { background: var(--accent-hover); }
+        .att-pick-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .att-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .att-empty {
+            margin: auto;
+            text-align: center;
+            color: var(--text-muted);
+            padding: 24px;
+        }
+        .att-empty i { font-size: 3rem; opacity: 0.45; margin-bottom: 12px; display: block; }
+        .att-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 12px 14px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+        .att-card.incoming { border-left: 3px solid var(--success); }
+        .att-card.outgoing { border-left: 3px solid var(--accent); }
+        .att-thumb {
+            width: 56px;
+            height: 56px;
+            border-radius: 12px;
+            object-fit: cover;
+            background: var(--bg-tertiary);
+            flex-shrink: 0;
+            border: 1px solid var(--border);
+        }
+        .att-icon {
+            width: 56px;
+            height: 56px;
+            border-radius: 12px;
+            background: var(--bg-tertiary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            color: var(--accent);
+            flex-shrink: 0;
+        }
+        .att-meta { flex: 1; min-width: 0; }
+        .att-name { font-weight: 600; font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .att-sub { font-size: 0.78rem; color: var(--text-secondary); margin-top: 3px; }
+        .att-prog {
+            height: 5px;
+            border-radius: 4px;
+            background: rgba(255,255,255,0.08);
+            margin-top: 6px;
+            overflow: hidden;
+        }
+        .att-prog-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--success);
+            transition: width 0.1s linear;
+        }
+        .att-actions { display: flex; gap: 6px; flex-shrink: 0; }
+        .att-act-btn {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+        .att-act-btn:hover { border-color: var(--accent); background: rgba(93,78,240,0.2); }
+        .att-act-btn.del:hover { border-color: var(--danger); color: var(--danger); background: rgba(240,94,94,0.12); }
+        @media (max-width: 768px) {
+            .attach-btn { width: 44px; height: 44px; min-width: 44px; font-size: 1.05rem; }
+            .att-topbar, .att-send-zone, .att-list { padding-left: 14px; padding-right: 14px; }
+        }
+        @media (max-width: 480px) {
+            .attach-btn { width: 40px; height: 40px; min-width: 40px; font-size: 1rem; }
+        }
     </style>
     <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
@@ -1589,11 +2029,55 @@ html, body {
                 </button>
             </div>
 
+            <div class="pinned-bar" id="pinnedMessageBar" title="Перейти к закреплённому сообщению">
+                <div class="pinned-bar-left">
+                    <div class="pinned-bar-accent"></div>
+                    <div class="pinned-bar-body">
+                        <div class="pinned-bar-title"><i class="fas fa-thumbtack"></i> Закреплённое сообщение</div>
+                        <div class="pinned-bar-text" id="pinnedBarText"></div>
+                    </div>
+                </div>
+                <button class="pinned-bar-close" id="unpinBarBtn" type="button" title="Открепить для всех">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
             <div class="messages-container" id="messagesContainer">
                 <div class="empty-state" id="emptyState">
                     <i class="fas fa-comments"></i>
                     <h3>Выберите чат или создайте новый</h3>
                     <p>Все сообщения защищены сквозным шифрованием</p>
+                </div>
+            </div>
+
+            <div class="attachments-panel" id="attachmentsPanel">
+                <div class="att-topbar">
+                    <div class="att-topbar-left">
+                        <button class="att-back-btn" id="attBackBtn" title="Назад в чат"><i class="fas fa-arrow-left"></i></button>
+                        <span class="att-title"><i class="fas fa-paperclip"></i> Вложения P2P</span>
+                    </div>
+                    <span class="att-p2p-pill" id="attP2pPill">● Ожидание P2P</span>
+                </div>
+                <div class="att-send-zone" id="attSendZone">
+                    <div class="att-cache-meter" id="attCacheMeter">
+                        <div class="att-cache-text" id="attCacheText">
+                            <i class="fas fa-database"></i> Кэш: <strong>0 Б</strong>
+                        </div>
+                        <div class="att-cache-bar">
+                            <div class="att-cache-fill" id="attCacheFill"></div>
+                        </div>
+                    </div>
+                    <button class="att-pick-btn" id="attPickBtn" type="button">
+                        <i class="fas fa-file-upload"></i> Отправить файл
+                    </button>
+                    <input type="file" id="attFileInput" multiple style="display: none;">
+                </div>
+                <div class="att-list" id="attList">
+                    <div class="att-empty" id="attEmpty">
+                        <i class="fas fa-folder-open"></i>
+                        <div>Пока нет P2P-вложений</div>
+                        <div style="font-size: 0.8rem; margin-top: 4px;">Перетащите файл, вставьте скрин (Ctrl+V) или нажмите «Отправить файл»</div>
+                    </div>
                 </div>
             </div>
 
@@ -1615,6 +2099,10 @@ html, body {
                 
                 <div style="display: flex; width: 100%; gap: 12px;">
                     <input type="text" id="messageInput" placeholder="Введите сообщение..." autocomplete="off">
+                    <button class="attach-btn" id="attachBtn" type="button" title="Вложения P2P (напрямую без Firebase)">
+                        <i class="fas fa-paperclip"></i>
+                        <span class="attach-badge" id="attachBadge">0</span>
+                    </button>
                     <button class="send-btn" id="sendMessageBtn">
                         <i class="fas fa-paper-plane"></i>
                     </button>
@@ -1622,6 +2110,8 @@ html, body {
             </div>
     </div>
 
+    <div class="msg-ctx-backdrop" id="msgCtxBackdrop"></div>
+    <div class="msg-ctx-menu" id="msgCtxMenu"></div>
     <div class="notification" id="statusMessage"></div>
 
     <script>
@@ -1783,6 +2273,40 @@ function triggerIncomingAlert(roomId, msgKey, msg, isLiveEvent = false) {
             window.focus();
             if (rooms.has(roomId)) {
                 switchRoom(roomId);
+            }
+            clearTabTitleIndicator();
+            n.close();
+        };
+    }
+}
+
+function notifyIncomingAttachment(roomId, fileName, fileSize) {
+    if (!roomId) return;
+    const isTabHidden = document.hidden === true;
+    const isOtherRoom = roomId !== currentRoomId;
+    if (!isTabHidden && !isOtherRoom) return;
+
+    unreadNotificationsCount += 1;
+    updateTabTitleIndicator();
+
+    const roomInfo = rooms.get(roomId);
+    const roomTitle = (roomInfo && roomInfo.name) ? roomInfo.name : `Чат ${roomId}`;
+    const sizeText = (typeof formatFileSize === 'function' && fileSize) ? ` (${formatFileSize(fileSize)})` : '';
+
+    if ('Notification' in window && Notification.permission === 'granted') {
+        const n = new Notification(roomTitle, {
+            body: `📎 Новое вложение: ${fileName || 'файл'}${sizeText}`,
+            tag: `kefir-att-${roomId}`,
+            renotify: true,
+            silent: false
+        });
+        n.onclick = () => {
+            window.focus();
+            if (rooms.has(roomId) && currentRoomId !== roomId) {
+                switchRoom(roomId);
+            }
+            if (typeof setAttachmentsView === 'function') {
+                setAttachmentsView(true);
             }
             clearTabTitleIndicator();
             n.close();
@@ -2893,6 +3417,9 @@ latestSeenTsByRoom.delete(roomId);
                 
                 // If current room was deleted, switch to another room or show empty state
                 if (currentRoomId === roomId) {
+                    clearP2PCacheForRoom(roomId);
+                    detachPinnedListener();
+                    teardownP2PRoom();
                     currentRoomId = null;
                     cryptoKey = null;
                     chatHeader.style.display = 'none';
@@ -3021,6 +3548,9 @@ async function markMessagesAsDelivered(roomId) {
                         deletedAt: Date.now()
                     });
                     await db.ref(`rooms/${currentRoomId}/messages/${messageId}`).remove();
+                    if (currentPinnedMessage && currentPinnedMessage.id === messageId) {
+                        await db.ref(`rooms/${currentRoomId}/pinnedMessage`).remove().catch(() => {});
+                    }
                     showStatus('✅ Сообщение удалено');
                 } catch (error) {
                     console.error('Error deleting message:', error);
@@ -3058,6 +3588,231 @@ function setReplyTo(messageId, messageText, messageFrom) {
 }
 
 // Функция для отмены ответа
+// ========== ЗАКРЕПЛЁННОЕ СООБЩЕНИЕ (ДЛЯ ВСЕХ) И КОНТЕКСТНОЕ МЕНЮ ==========
+const pinnedMessageBar = document.getElementById('pinnedMessageBar');
+const pinnedBarText = document.getElementById('pinnedBarText');
+const unpinBarBtn = document.getElementById('unpinBarBtn');
+const msgCtxBackdrop = document.getElementById('msgCtxBackdrop');
+const msgCtxMenu = document.getElementById('msgCtxMenu');
+
+let currentPinnedMessage = null; // { id, text, from, ts }
+let pinnedMessageRef = null;
+
+function closeMessageContextMenu() {
+    if (msgCtxMenu) msgCtxMenu.classList.remove('show');
+    if (msgCtxBackdrop) msgCtxBackdrop.classList.remove('show');
+}
+if (msgCtxBackdrop) {
+    msgCtxBackdrop.addEventListener('click', closeMessageContextMenu);
+    msgCtxBackdrop.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        closeMessageContextMenu();
+        const under = document.elementFromPoint(e.clientX, e.clientY);
+        const msgUnder = under ? under.closest('.message') : null;
+        if (msgUnder && (!under || !under.closest('a'))) {
+            msgUnder.dispatchEvent(new MouseEvent('contextmenu', {
+                bubbles: true,
+                cancelable: true,
+                clientX: e.clientX,
+                clientY: e.clientY,
+                button: 2
+            }));
+        }
+    });
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMessageContextMenu(); });
+if (messagesContainer) messagesContainer.addEventListener('scroll', closeMessageContextMenu, { passive: true });
+
+function updatePinnedBarUI() {
+    if (!pinnedMessageBar || !pinnedBarText) return;
+    const wasShown = pinnedMessageBar.classList.contains('show');
+    const show = Boolean(currentRoomId && currentPinnedMessage && currentPinnedMessage.id && !isAttachmentsOpen);
+    const mc = messagesContainer;
+    const nearBottom = mc ? (mc.scrollHeight - mc.scrollTop - mc.clientHeight < 140) : false;
+    const prevScrollTop = mc ? mc.scrollTop : 0;
+    const prevHeight = mc ? mc.clientHeight : 0;
+
+    pinnedMessageBar.classList.toggle('show', show);
+    if (show) {
+        pinnedBarText.textContent = currentPinnedMessage.text || 'Сообщение';
+    }
+
+    if (mc && show !== wasShown) {
+        requestAnimationFrame(() => {
+            if (nearBottom) {
+                mc.scrollTop = mc.scrollHeight;
+            } else {
+                const delta = prevHeight - mc.clientHeight;
+                if (delta !== 0) mc.scrollTop = Math.max(0, prevScrollTop + delta);
+            }
+        });
+    }
+}
+function detachPinnedListener() {
+    if (pinnedMessageRef) {
+        try { pinnedMessageRef.off(); } catch (_) {}
+        pinnedMessageRef = null;
+    }
+    currentPinnedMessage = null;
+    updatePinnedBarUI();
+}
+function attachPinnedListener(roomId) {
+    detachPinnedListener();
+    if (!roomId) return;
+    pinnedMessageRef = db.ref(`rooms/${roomId}/pinnedMessage`);
+    pinnedMessageRef.on('value', async (snap) => {
+        if (currentRoomId !== roomId) return;
+        const val = snap.val();
+        if (!val || !val.id) {
+            currentPinnedMessage = null;
+            updatePinnedBarUI();
+            return;
+        }
+        let plainText = val.text || '';
+        if (val.encrypted && plainText && cryptoKey) {
+            plainText = await decryptMessage(plainText, cryptoKey);
+        }
+        if (currentRoomId !== roomId) return;
+        currentPinnedMessage = { id: val.id, text: plainText, from: val.from || null, ts: val.ts || 0 };
+        updatePinnedBarUI();
+    });
+}
+async function pinMessageForRoom(messageId, plainText, messageFrom) {
+    if (!currentRoomId || !messageId || !cryptoKey) return;
+    try {
+        const encrypted = await encryptMessage(String(plainText || ''), cryptoKey);
+        await db.ref(`rooms/${currentRoomId}/pinnedMessage`).set({
+            id: messageId,
+            text: encrypted,
+            encrypted: true,
+            from: messageFrom || userId,
+            ts: Date.now()
+        });
+        showStatus('📌 Сообщение закреплено для всех');
+    } catch (_) {
+        showStatus('Не удалось закрепить сообщение', true);
+    }
+}
+async function unpinMessageForRoom() {
+    if (!currentRoomId) return;
+    try {
+        await db.ref(`rooms/${currentRoomId}/pinnedMessage`).remove();
+        showStatus('Сообщение откреплено');
+    } catch (_) {}
+}
+if (pinnedMessageBar) {
+    pinnedMessageBar.addEventListener('click', (e) => {
+        if (e.target.closest('#unpinBarBtn')) return;
+        if (currentPinnedMessage && currentPinnedMessage.id) {
+            scrollToRepliedMessage(currentPinnedMessage.id);
+        }
+    });
+}
+if (unpinBarBtn) {
+    unpinBarBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        unpinMessageForRoom();
+    });
+}
+function extractFirstHttpUrl(rawText) {
+    if (!rawText) return null;
+    const m = String(rawText).match(/(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/i);
+    if (!m) return null;
+    let url = m[1].replace(/[),.;!?]+$/, '');
+    if (/^www\./i.test(url)) url = 'https://' + url;
+    try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+        return parsed.href;
+    } catch (_) {
+        return null;
+    }
+}
+
+function openMessageContextMenu(x, y, info) {
+    if (!msgCtxMenu || !msgCtxBackdrop || !info || !info.messageId) return;
+    msgCtxMenu.innerHTML = '';
+
+    const foundUrl = extractFirstHttpUrl(info.text);
+    if (foundUrl) {
+        const linkItem = document.createElement('button');
+        linkItem.type = 'button';
+        linkItem.className = 'msg-ctx-item';
+        linkItem.innerHTML = '<i class="fas fa-external-link-alt"></i> <span>Открыть ссылку</span>';
+        linkItem.title = foundUrl;
+        linkItem.addEventListener('click', () => {
+            closeMessageContextMenu();
+            window.open(foundUrl, '_blank', 'noopener,noreferrer');
+        });
+        msgCtxMenu.appendChild(linkItem);
+    }
+
+    const isPinnedHere = Boolean(currentPinnedMessage && currentPinnedMessage.id === info.messageId);
+    const pinItem = document.createElement('button');
+    pinItem.type = 'button';
+    pinItem.className = 'msg-ctx-item';
+    pinItem.innerHTML = `<i class="fas fa-thumbtack"></i> <span>${isPinnedHere ? 'Открепить' : 'Закрепить'}</span>`;
+    pinItem.addEventListener('click', () => {
+        closeMessageContextMenu();
+        if (isPinnedHere) unpinMessageForRoom();
+        else pinMessageForRoom(info.messageId, info.text, info.messageFrom);
+    });
+    msgCtxMenu.appendChild(pinItem);
+
+    if (info.isOwn) {
+        const delItem = document.createElement('button');
+        delItem.type = 'button';
+        delItem.className = 'msg-ctx-item danger';
+        delItem.innerHTML = '<i class="fas fa-trash"></i> <span>Удалить</span>';
+        delItem.addEventListener('click', () => {
+            closeMessageContextMenu();
+            showConfirm(
+                'Удалить сообщение?',
+                'Вы уверены, что хотите удалить это сообщение для всех?',
+                () => deleteMessage(info.messageId)
+            );
+        });
+        msgCtxMenu.appendChild(delItem);
+    }
+
+    msgCtxBackdrop.classList.add('show');
+    msgCtxMenu.classList.add('show');
+    const rect = msgCtxMenu.getBoundingClientRect();
+    const pad = 10;
+    let left = x;
+    let top = y;
+    if (left + rect.width + pad > window.innerWidth) left = window.innerWidth - rect.width - pad;
+    if (top + rect.height + pad > window.innerHeight) top = window.innerHeight - rect.height - pad;
+    if (left < pad) left = pad;
+    if (top < pad) top = pad;
+    msgCtxMenu.style.left = `${left}px`;
+    msgCtxMenu.style.top = `${top}px`;
+}
+
+async function scrollToRepliedMessage(targetId) {
+    if (!targetId || !currentRoomId) return;
+    const findEl = () => messagesContainer.querySelector(`[data-message-id="${targetId}"]`);
+    let targetEl = findEl();
+    let tries = 0;
+    while (!targetEl && hasMoreMessages && cryptoKey && tries < 10) {
+        tries++;
+        await loadMessages(currentRoomId, cryptoKey, true, activeSwitchRoomToken);
+        targetEl = findEl();
+    }
+    if (!targetEl) {
+        showStatus('Исходное сообщение не найдено или было удалено', true);
+        return;
+    }
+    targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    targetEl.classList.remove('reply-highlight');
+    void targetEl.offsetWidth;
+    targetEl.classList.add('reply-highlight');
+    clearTimeout(targetEl._replyHighlightTimer);
+    targetEl._replyHighlightTimer = setTimeout(() => {
+        targetEl.classList.remove('reply-highlight');
+    }, 1550);
+}
+
 function cancelReply() {
     replyToMessage = null;
     replyPanel.style.display = 'none';
@@ -3233,6 +3988,8 @@ async function switchRoom(roomId) {
 
     // Снимаем слушатели только открытой комнаты (menuLastMsgListeners оставляем активными для всех комнат)
     detachCurrentMessagesListener();
+    closeMessageContextMenu();
+    teardownP2PRoom();
     if (peerPresenceRef) peerPresenceRef.off();
     if (roomPresenceRef) roomPresenceRef.off();
 
@@ -3240,6 +3997,8 @@ async function switchRoom(roomId) {
     const importedKey = await importKey(room.keyBase64);
     if (switchToken !== activeSwitchRoomToken) return;
     cryptoKey = importedKey;
+    attachPinnedListener(roomId);
+    loadP2PCacheForRoom(roomId);
 
     // Восстанавливаем состояние для новой комнаты или создаём новое
     const savedState = roomsState.get(roomId);
@@ -3741,6 +4500,16 @@ function createMessageElement(text, isOwn, timestamp, isDelivered, messageId, me
         replyQuote.appendChild(replyAuthorSpan);
         replyQuote.appendChild(replyTextSpan);
         
+        // Переход к исходному сообщению по клику на цитату
+        if (msgData.replyTo.id) {
+            replyQuote.dataset.replyTarget = msgData.replyTo.id;
+            replyQuote.title = 'Перейти к исходному сообщению';
+            replyQuote.addEventListener('click', (e) => {
+                e.stopPropagation();
+                scrollToRepliedMessage(msgData.replyTo.id);
+            });
+        }
+        
         // Вставляем цитату в начало сообщения
         msgEl.insertBefore(replyQuote, msgEl.firstChild);
     }
@@ -3775,44 +4544,115 @@ function createMessageElement(text, isOwn, timestamp, isDelivered, messageId, me
     msgEl.appendChild(timeEl);
     contentDiv.appendChild(msgEl);
     
-    // ----- КНОПКИ ДЕЙСТВИЙ -----
-    const actionsContainer = document.createElement('div');
-    actionsContainer.style.display = 'flex';
-    actionsContainer.style.gap = '4px';
-    
-    // Кнопка "Ответить" (для всех сообщений)
+    // ----- КНОПКА "ОТВЕТИТЬ" (видна только на ПК) -----
     const replyBtn = document.createElement('button');
     replyBtn.className = 'reply-message-btn';
     replyBtn.innerHTML = '<i class="fas fa-reply"></i>';
     replyBtn.title = 'Ответить';
-    
     replyBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         setReplyTo(messageId, text, messageFrom);
     });
-    
-    actionsContainer.appendChild(replyBtn);
-    
-    // Кнопка "Удалить" (только для своих сообщений)
-    if (isOwn && messageId) {
-        const deleteBtn = document.createElement('button');
-        deleteBtn.className = 'delete-message-btn';
-        deleteBtn.innerHTML = '<i class="fas fa-trash"></i>';
-        deleteBtn.title = 'Удалить сообщение';
-        
-        deleteBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            showConfirm(
-                'Удалить сообщение?',
-                'Вы уверены, что хотите удалить это сообщение для всех?',
-                () => deleteMessage(messageId)
-            );
-        });
-        
-        actionsContainer.appendChild(deleteBtn);
-    }
-    
-    contentDiv.appendChild(actionsContainer);
+    contentDiv.appendChild(replyBtn);
+
+    // ----- СВАЙП ДЛЯ ОТВЕТА (только тач/сенсор) И ЗАЖАТИЕ ДЛЯ МЕНЮ -----
+    const swipeHint = document.createElement('div');
+    swipeHint.className = 'swipe-reply-hint';
+    swipeHint.innerHTML = '<i class="fas fa-reply"></i>';
+    wrapper.appendChild(swipeHint);
+
+    let pressTimer = null;
+    let startX = 0, startY = 0;
+    let isSwiping = false;
+    let swipedDx = 0;
+    let pointerDown = false;
+    let longPressed = false;
+    const SWIPE_THRESHOLD = 52;
+    const MAX_SWIPE = 74;
+
+    const clearPressTimer = () => {
+        if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+    };
+
+    const detachPointerWindowListeners = () => {
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerEnd);
+        window.removeEventListener('pointercancel', onPointerEnd);
+    };
+
+    const onPointerDown = (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (e.target.closest('a, button, .reply-quote')) return;
+        pointerDown = true;
+        longPressed = false;
+        isSwiping = false;
+        swipedDx = 0;
+        startX = e.clientX;
+        startY = e.clientY;
+        clearPressTimer();
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerEnd);
+        window.addEventListener('pointercancel', onPointerEnd);
+        pressTimer = setTimeout(() => {
+            if (!pointerDown || isSwiping) return;
+            longPressed = true;
+            if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) {}
+            openMessageContextMenu(e.clientX, e.clientY, { messageId, text, isOwn, messageFrom });
+        }, 450);
+    };
+
+    const onPointerMove = (e) => {
+        if (!pointerDown) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (!isSwiping && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
+            clearPressTimer();
+        }
+        if (longPressed) return;
+        if (e.pointerType !== 'mouse' && !isSwiping && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2 && dx < 0) {
+            isSwiping = true;
+            wrapper.classList.add('is-swiping');
+        }
+        if (isSwiping) {
+            swipedDx = Math.max(-MAX_SWIPE, Math.min(0, dx));
+            contentDiv.style.transform = `translateX(${swipedDx}px)`;
+            const ratio = Math.min(1, Math.abs(swipedDx) / SWIPE_THRESHOLD);
+            swipeHint.style.opacity = String(ratio);
+            swipeHint.style.transform = `translateY(-50%) scale(${0.5 + ratio * 0.5})`;
+            swipeHint.classList.toggle('ready', Math.abs(swipedDx) >= SWIPE_THRESHOLD);
+        }
+    };
+
+    const onPointerEnd = () => {
+        clearPressTimer();
+        detachPointerWindowListeners();
+        if (!pointerDown) return;
+        pointerDown = false;
+        if (isSwiping) {
+            const shouldReply = Math.abs(swipedDx) >= SWIPE_THRESHOLD;
+            wrapper.classList.remove('is-swiping');
+            contentDiv.style.transition = 'transform 0.18s ease';
+            contentDiv.style.transform = 'translateX(0px)';
+            swipeHint.style.opacity = '0';
+            swipeHint.style.transform = 'translateY(-50%) scale(0.5)';
+            swipeHint.classList.remove('ready');
+            setTimeout(() => { contentDiv.style.transition = ''; }, 200);
+            if (shouldReply) {
+                if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) {}
+                setReplyTo(messageId, text, messageFrom);
+            }
+        }
+        isSwiping = false;
+        swipedDx = 0;
+    };
+
+    msgEl.addEventListener('pointerdown', onPointerDown);
+    msgEl.addEventListener('contextmenu', (e) => {
+        if (e.target.closest('a')) return;
+        e.preventDefault();
+        openMessageContextMenu(e.clientX, e.clientY, { messageId, text, isOwn, messageFrom });
+    });
+
     wrapper.appendChild(contentDiv);
     
     // Возвращаем готовый элемент (НО НЕ ДОБАВЛЯЕМ ЕГО НА СТРАНИЦУ!)
@@ -3957,6 +4797,1129 @@ function setupGlobalPresence() {
     });
 } // <-- Конец функции setupGlobalPresence
 // Room presence setup with immediate updates
+
+            // ========== P2P ВЛОЖЕНИЯ (WebRTC DataChannel, мимо Firebase) ==========
+            const attachBtn = document.getElementById('attachBtn');
+            const attachBadge = document.getElementById('attachBadge');
+            const attachmentsPanel = document.getElementById('attachmentsPanel');
+            const attBackBtn = document.getElementById('attBackBtn');
+            const attP2pPill = document.getElementById('attP2pPill');
+            const attSendZone = document.getElementById('attSendZone');
+            const attPickBtn = document.getElementById('attPickBtn');
+            const attFileInput = document.getElementById('attFileInput');
+            const attList = document.getElementById('attList');
+            const attEmpty = document.getElementById('attEmpty');
+            const attCacheText = document.getElementById('attCacheText');
+            const attCacheFill = document.getElementById('attCacheFill');
+
+            const P2P_ICE_CFG = {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' }
+                ]
+            };
+            const P2P_CHUNK_SIZE = 16384; // 16 KB safe WebRTC chunk
+            const P2P_CACHE_DB = 'kefir_p2p_cache_v1';
+            const P2P_CACHE_STORE = 'files';
+            const P2P_CACHE_MAX_BYTES = 150 * 1024 * 1024; // 150 MB per-file IndexedDB safety cap
+            const P2P_CACHE_FALLBACK_LIMIT = 200 * 1024 * 1024; // 200 MB fallback if browser doesn't report quota
+            // Скачивание файлов по требованию (0 байт авто-трафика при входе в комнату)
+            const p2pRequestedSyncIds = new Set(); // fileIds currently being requested
+            async function getCachedP2PFileById(fileId) {
+                try {
+                    const idb = await openP2PCacheDB();
+                    if (!idb) return null;
+                    return await new Promise((resolve) => {
+                        const tx = idb.transaction(P2P_CACHE_STORE, 'readonly');
+                        const req = tx.objectStore(P2P_CACHE_STORE).get(fileId);
+                        req.onsuccess = () => resolve(req.result || null);
+                        req.onerror = () => resolve(null);
+                    });
+                } catch (_) {
+                    return null;
+                }
+            }
+            async function sendP2PSyncManifest(dc) {
+                if (!dc || dc.readyState !== 'open' || !currentRoomId) return;
+                try {
+                    const idb = await openP2PCacheDB();
+                    if (!idb) return;
+                    const rows = await new Promise((resolve) => {
+                        const tx = idb.transaction(P2P_CACHE_STORE, 'readonly');
+                        const idx = tx.objectStore(P2P_CACHE_STORE).index('byRoom');
+                        const req = idx.getAll(IDBKeyRange.only(currentRoomId));
+                        req.onsuccess = () => resolve(req.result || []);
+                        req.onerror = () => resolve([]);
+                    });
+                    const items = rows
+                        .filter(r => r && r.id && r.blob)
+                        .map(r => ({
+                            id: r.id,
+                            name: r.name || 'file',
+                            size: r.blob.size || r.size || 0,
+                            mime: r.mime || r.blob.type || 'application/octet-stream',
+                            ts: r.ts || Date.now(),
+                            sha256: r.sha256 || null
+                        }));
+                    if (!items.length) return;
+                    await sendP2PJson([{ dc }], { t: 'sync-manifest', items }, Boolean(cryptoKey));
+                } catch (_) {}
+            }
+            async function sendCachedRecordToPeer(dc, record) {
+                if (!dc || dc.readyState !== 'open' || !record || !record.blob) return;
+                const useEnc = Boolean(cryptoKey);
+                const idBytes = new TextEncoder().encode(record.id);
+                const sha256 = record.sha256 || await computeSha256Hex(record.blob);
+                const meta = {
+                    t: 'file-start',
+                    id: record.id,
+                    name: record.name || 'file',
+                    size: record.blob.size || record.size || 0,
+                    mime: record.mime || record.blob.type || 'application/octet-stream',
+                    enc: useEnc,
+                    sha256,
+                    sync: true
+                };
+                await sendP2PJson([{ dc }], meta, useEnc);
+                const waitBuffer = () => new Promise((resolve) => {
+                    if (dc.bufferedAmount < 262144 || dc.readyState !== 'open') return resolve();
+                    dc.bufferedAmountLowThreshold = 65536;
+                    const done = () => { dc.removeEventListener('bufferedamountlow', done); resolve(); };
+                    dc.addEventListener('bufferedamountlow', done);
+                    setTimeout(done, 500);
+                });
+                let offset = 0;
+                while (offset < record.blob.size) {
+                    if (dc.readyState !== 'open') return;
+                    const slice = record.blob.slice(offset, offset + P2P_CHUNK_SIZE);
+                    const ab = await slice.arrayBuffer();
+                    let payload = new Uint8Array(ab);
+                    if (useEnc) payload = await encryptP2PBytes(payload, cryptoKey);
+                    const packet = new Uint8Array(1 + idBytes.length + payload.byteLength);
+                    packet[0] = idBytes.length;
+                    packet.set(idBytes, 1);
+                    packet.set(payload, 1 + idBytes.length);
+                    await waitBuffer();
+                    if (dc.readyState === 'open') dc.send(packet.buffer);
+                    offset += ab.byteLength;
+                }
+                await sendP2PJson([{ dc }], { t: 'file-end', id: record.id, sha256 }, useEnc);
+            }
+            const p2pPeers = new Map(); // peerId -> { pc, dc, isOfferer, pendingCandidates }
+            const p2pSignalChildRefs = new Map(); // fromId -> Firebase ref
+            const p2pOutgoingSignalRefs = new Map(); // toId -> Firebase ref (signals WE wrote to peers)
+            const p2pLastCleanupTsByRoom = new Map();
+            let p2pSignalRef = null;
+            let p2pSignalRoomId = null;
+            let p2pOtherOnline = 0;
+            let isAttachmentsOpen = false;
+            let unreadAttachments = 0;
+            const p2pFilesByRoom = new Map(); // roomId -> [ { id, name, size, mime, dir, progress, url, status, peerId, ts, enc, sha256, verified, cached } ]
+            const p2pIncomingBuffers = new Map(); // fileId -> { meta, chunks, received, item, roomId, queue }
+            let p2pCacheDbPromise = null;
+
+            function openP2PCacheDB() {
+                if (p2pCacheDbPromise) return p2pCacheDbPromise;
+                p2pCacheDbPromise = new Promise((resolve) => {
+                    if (!window.indexedDB) return resolve(null);
+                    try {
+                        const req = window.indexedDB.open(P2P_CACHE_DB, 1);
+                        req.onupgradeneeded = () => {
+                            const idb = req.result;
+                            if (!idb.objectStoreNames.contains(P2P_CACHE_STORE)) {
+                                const st = idb.createObjectStore(P2P_CACHE_STORE, { keyPath: 'id' });
+                                st.createIndex('byRoom', 'roomId', { unique: false });
+                            }
+                        };
+                        req.onsuccess = () => resolve(req.result);
+                        req.onerror = () => resolve(null);
+                    } catch (_) {
+                        resolve(null);
+                    }
+                });
+                return p2pCacheDbPromise;
+            }
+            async function getAllCachedP2PRows() {
+                const idb = await openP2PCacheDB();
+                if (!idb) return [];
+                return await new Promise((resolve) => {
+                    const tx = idb.transaction(P2P_CACHE_STORE, 'readonly');
+                    const req = tx.objectStore(P2P_CACHE_STORE).getAll();
+                    req.onsuccess = () => resolve(req.result || []);
+                    req.onerror = () => resolve([]);
+                });
+            }
+            async function getCacheQuotaInfo() {
+                const rows = await getAllCachedP2PRows();
+                const used = rows.reduce((sum, r) => sum + (r.size || (r.blob ? r.blob.size : 0)), 0);
+                let quota = 0;
+                if (navigator.storage && typeof navigator.storage.estimate === 'function') {
+                    try {
+                        const est = await navigator.storage.estimate();
+                        if (est && est.quota) quota = est.quota;
+                    } catch (_) {}
+                }
+                const limit = quota > 0 ? Math.floor(quota * 0.85) : P2P_CACHE_FALLBACK_LIMIT;
+                return { used, quota, limit, count: rows.length, rows };
+            }
+            async function updateCacheMeterUI() {
+                if (!attCacheText) return;
+                try {
+                    const { used, quota, limit } = await getCacheQuotaInfo();
+                    const effectiveMax = quota > 0 ? quota : limit;
+                    if (quota > 0) {
+                        attCacheText.innerHTML = `<i class="fas fa-database"></i> Кэш: <strong>${formatFileSize(used)}</strong> / ${formatFileSize(effectiveMax)}`;
+                    } else {
+                        attCacheText.innerHTML = `<i class="fas fa-database"></i> Кэш: <strong>${formatFileSize(used)}</strong> (лимит браузера неизвестен)`;
+                    }
+                    if (attCacheFill) {
+                        const pct = effectiveMax > 0 ? Math.min(100, (used / effectiveMax) * 100) : 0;
+                        attCacheFill.style.width = `${pct.toFixed(1)}%`;
+                        attCacheFill.classList.toggle('warn', pct >= 75 && pct < 90);
+                        attCacheFill.classList.toggle('crit', pct >= 90);
+                    }
+                } catch (_) {}
+            }
+            function removeAttachmentFromMemory(roomId, fileId) {
+                const targets = roomId ? [roomId] : Array.from(p2pFilesByRoom.keys());
+                for (const rid of targets) {
+                    const arr = p2pFilesByRoom.get(rid);
+                    if (!arr) continue;
+                    const idx = arr.findIndex(x => x.id === fileId);
+                    if (idx >= 0) {
+                        if (arr[idx].url) { try { URL.revokeObjectURL(arr[idx].url); } catch (_) {} }
+                        arr.splice(idx, 1);
+                    }
+                }
+            }
+            async function evictCacheIfNeeded(neededBytes, protectId) {
+                const info = await getCacheQuotaInfo();
+                let used = info.used;
+                if (used + neededBytes <= info.limit) return 0;
+                // Незакреплённые старые — в первую очередь; закреплённые — в самую последнюю
+                const candidates = info.rows
+                    .filter(r => r.id !== protectId)
+                    .sort((a, b) => {
+                        const ap = a.pinned ? 1 : 0;
+                        const bp = b.pinned ? 1 : 0;
+                        if (ap !== bp) return ap - bp;
+                        return (a.ts || 0) - (b.ts || 0);
+                    });
+                let evicted = 0;
+                for (const row of candidates) {
+                    if (used + neededBytes <= info.limit) break;
+                    await deleteP2PFileFromCache(row.id, true);
+                    removeAttachmentFromMemory(row.roomId, row.id);
+                    used -= (row.size || (row.blob ? row.blob.size : 0));
+                    evicted++;
+                }
+                if (evicted > 0) {
+                    if (isAttachmentsOpen) renderAttachmentsList();
+                    updateP2PStatusUI();
+                }
+                return evicted;
+            }
+            async function saveP2PFileToCache(record) {
+                try {
+                    if (!record || !record.blob || record.blob.size > P2P_CACHE_MAX_BYTES) return false;
+                    await evictCacheIfNeeded(record.blob.size, record.id);
+                    const idb = await openP2PCacheDB();
+                    if (!idb) return false;
+                    const putOnce = () => new Promise((resolve) => {
+                        const tx = idb.transaction(P2P_CACHE_STORE, 'readwrite');
+                        tx.objectStore(P2P_CACHE_STORE).put(record);
+                        tx.oncomplete = () => resolve({ ok: true });
+                        tx.onerror = () => resolve({ ok: false, err: tx.error });
+                        tx.onabort = () => resolve({ ok: false, err: tx.error });
+                    });
+                    let res = await putOnce();
+                    if (!res.ok && res.err && res.err.name === 'QuotaExceededError') {
+                        const freed = await evictCacheIfNeeded(record.blob.size * 2, record.id);
+                        if (freed > 0) res = await putOnce();
+                    }
+                    updateCacheMeterUI();
+                    return res.ok;
+                } catch (_) {
+                    return false;
+                }
+            }
+            async function togglePinP2PFile(item) {
+                if (!item || !item.id) return;
+                item.pinned = !item.pinned;
+                try {
+                    const idb = await openP2PCacheDB();
+                    if (idb) {
+                        await new Promise((resolve) => {
+                            const tx = idb.transaction(P2P_CACHE_STORE, 'readwrite');
+                            const st = tx.objectStore(P2P_CACHE_STORE);
+                            const getReq = st.get(item.id);
+                            getReq.onsuccess = () => {
+                                const rec = getReq.result;
+                                if (rec) {
+                                    rec.pinned = item.pinned;
+                                    st.put(rec);
+                                }
+                            };
+                            tx.oncomplete = () => resolve();
+                            tx.onerror = () => resolve();
+                        });
+                    }
+                } catch (_) {}
+                if (isAttachmentsOpen) renderAttachmentsList();
+            }
+            async function deleteP2PFileFromCache(fileId, skipMeter) {
+                try {
+                    const idb = await openP2PCacheDB();
+                    if (!idb) return;
+                    await new Promise((resolve) => {
+                        const tx = idb.transaction(P2P_CACHE_STORE, 'readwrite');
+                        tx.objectStore(P2P_CACHE_STORE).delete(fileId);
+                        tx.oncomplete = () => resolve();
+                        tx.onerror = () => resolve();
+                    });
+                    if (!skipMeter) updateCacheMeterUI();
+                } catch (_) {}
+            }
+            async function clearP2PCacheForRoom(roomId) {
+                if (!roomId) return;
+                const mem = p2pFilesByRoom.get(roomId);
+                if (mem) {
+                    mem.forEach(it => { if (it.url) { try { URL.revokeObjectURL(it.url); } catch (_) {} } });
+                    p2pFilesByRoom.delete(roomId);
+                }
+                try {
+                    const idb = await openP2PCacheDB();
+                    if (!idb) return;
+                    await new Promise((resolve) => {
+                        const tx = idb.transaction(P2P_CACHE_STORE, 'readwrite');
+                        const idx = tx.objectStore(P2P_CACHE_STORE).index('byRoom');
+                        const req = idx.openCursor(IDBKeyRange.only(roomId));
+                        req.onsuccess = () => {
+                            const cursor = req.result;
+                            if (cursor) { cursor.delete(); cursor.continue(); }
+                        };
+                        tx.oncomplete = () => resolve();
+                        tx.onerror = () => resolve();
+                    });
+                    updateCacheMeterUI();
+                } catch (_) {}
+            }
+            async function loadP2PCacheForRoom(roomId) {
+                if (!roomId) return;
+                try {
+                    const idb = await openP2PCacheDB();
+                    if (!idb) return;
+                    const rows = await new Promise((resolve) => {
+                        const tx = idb.transaction(P2P_CACHE_STORE, 'readonly');
+                        const idx = tx.objectStore(P2P_CACHE_STORE).index('byRoom');
+                        const req = idx.getAll(IDBKeyRange.only(roomId));
+                        req.onsuccess = () => resolve(req.result || []);
+                        req.onerror = () => resolve([]);
+                    });
+                    const list = getRoomFiles(roomId);
+                    const existing = new Set(list.map(x => x.id));
+                    rows.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+                    for (const r of rows) {
+                        if (existing.has(r.id) || !r.blob) continue;
+                        list.push({
+                            id: r.id,
+                            name: r.name || 'file',
+                            size: r.size || r.blob.size || 0,
+                            mime: r.mime || r.blob.type || 'application/octet-stream',
+                            dir: r.dir || 'in',
+                            progress: 1,
+                            url: URL.createObjectURL(r.blob),
+                            status: 'done',
+                            peerId: r.peerId || 'cache',
+                            ts: r.ts || Date.now(),
+                            enc: Boolean(r.enc),
+                            sha256: r.sha256 || null,
+                            verified: r.verified,
+                            cached: true,
+                            pinned: Boolean(r.pinned)
+                        });
+                    }
+                    if (isAttachmentsOpen && currentRoomId === roomId) renderAttachmentsList();
+                    updateP2PStatusUI();
+                    updateCacheMeterUI();
+                } catch (_) {}
+            }
+
+            async function encryptP2PBytes(uint8, key) {
+                const iv = window.crypto.getRandomValues(new Uint8Array(12));
+                const ct = await window.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, uint8);
+                const out = new Uint8Array(12 + ct.byteLength);
+                out.set(iv, 0);
+                out.set(new Uint8Array(ct), 12);
+                return out;
+            }
+            async function decryptP2PBytes(uint8, key) {
+                const iv = uint8.subarray(0, 12);
+                const ct = uint8.subarray(12);
+                const pt = await window.crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+                return new Uint8Array(pt);
+            }
+            async function computeSha256Hex(blobOrAb) {
+                try {
+                    const ab = blobOrAb instanceof ArrayBuffer ? blobOrAb : await blobOrAb.arrayBuffer();
+                    const hash = await window.crypto.subtle.digest('SHA-256', ab);
+                    return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+                } catch (_) {
+                    return null;
+                }
+            }
+
+            function getRoomFiles(roomId) {
+                if (!p2pFilesByRoom.has(roomId)) p2pFilesByRoom.set(roomId, []);
+                return p2pFilesByRoom.get(roomId);
+            }
+            function formatFileSize(bytes) {
+                if (!bytes) return '0 Б';
+                if (bytes < 1024) return `${bytes} Б`;
+                if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} КБ`;
+                if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} МБ`;
+                return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} ГБ`;
+            }
+            function getOpenP2PChannels() {
+                const list = [];
+                p2pPeers.forEach((p, pid) => {
+                    const pcAlive = !p.pc || (p.pc.connectionState !== 'failed' && p.pc.connectionState !== 'closed' && p.pc.connectionState !== 'disconnected');
+                    if (pcAlive && p.dc && p.dc.readyState === 'open') list.push({ peerId: pid, dc: p.dc });
+                });
+                return list;
+            }
+            async function requestRemoteP2PFile(item) {
+                if (!item || !item.id || !currentRoomId) return;
+                const peerIds = Array.isArray(item.peerIds) ? item.peerIds : [];
+                let targetDc = null;
+                for (const pid of peerIds) {
+                    const p = p2pPeers.get(pid);
+                    if (p && p.dc && p.dc.readyState === 'open') { targetDc = p.dc; break; }
+                }
+                if (!targetDc) {
+                    const open = getOpenP2PChannels();
+                    if (open.length) targetDc = open[0].dc;
+                }
+                if (!targetDc) {
+                    showStatus('Нет собеседника с этим файлом онлайн', true);
+                    return;
+                }
+                if (p2pRequestedSyncIds.has(item.id)) return;
+                item.status = 'progress';
+                item.progress = 0;
+                p2pRequestedSyncIds.add(item.id);
+                if (isAttachmentsOpen) renderAttachmentsList();
+                await sendP2PJson([{ dc: targetDc }], { t: 'sync-request', id: item.id }, Boolean(cryptoKey));
+                setTimeout(() => {
+                    if (p2pRequestedSyncIds.has(item.id) && !p2pIncomingBuffers.has(item.id) && item.status === 'progress') {
+                        p2pRequestedSyncIds.delete(item.id);
+                        item.status = 'remote';
+                        item.progress = 0;
+                        if (isAttachmentsOpen) renderAttachmentsList();
+                        showStatus('Не удалось начать загрузку — попробуйте ещё раз', true);
+                    }
+                }, 12000);
+            }
+            function formatAttSub(it) {
+                if (it.status === 'remote') {
+                    const n = Array.isArray(it.peerIds) ? it.peerIds.length : 1;
+                    return `☁ У собеседника${n > 1 ? ` (${n})` : ''} · ${formatFileSize(it.size)} · не скачано`;
+                }
+                const dirTxt = it.dir === 'in' ? '↓ Получено' : '↑ Отправлено';
+                if (it.status !== 'done') {
+                    return `${dirTxt} · ${formatFileSize(it.size)} · ${Math.round((it.progress || 0) * 100)}%`;
+                }
+                const tags = [];
+                tags.push(it.enc ? '🔒 E2EE' : 'P2P');
+                if (it.verified === true) tags.push('✓ SHA-256');
+                else if (it.verified === false) tags.push('⚠ хеш не совпал');
+                if (it.pinned) tags.push('📌 закреплено');
+                if (it.cached) tags.push('кэш');
+                return `${dirTxt} · ${formatFileSize(it.size)} · ${tags.join(' · ')}`;
+            }
+            function updateP2PStatusUI() {
+                const openCount = getOpenP2PChannels().length;
+                const hasCached = currentRoomId ? getRoomFiles(currentRoomId).length > 0 : false;
+                if (attachBtn) {
+                    attachBtn.classList.toggle('visible', Boolean(currentRoomId));
+                    attachBtn.classList.toggle('p2p-live', openCount > 0);
+                    attachBtn.title = openCount > 0
+                        ? `Вложения P2P: соединение активно (${openCount}), отправка доступна`
+                        : 'Вложения P2P: нет соединения (отправка недоступна)';
+                }
+                if (attachBadge) {
+                    attachBadge.textContent = unreadAttachments > 9 ? '9+' : String(unreadAttachments);
+                    attachBadge.classList.toggle('show', unreadAttachments > 0 && !isAttachmentsOpen);
+                }
+                if (attP2pPill) {
+                    if (openCount > 0) {
+                        attP2pPill.textContent = `● P2P готов (${openCount})`;
+                        attP2pPill.classList.add('live');
+                    } else if (p2pOtherOnline > 0) {
+                        attP2pPill.textContent = '● Подключение P2P...';
+                        attP2pPill.classList.remove('live');
+                    } else {
+                        attP2pPill.textContent = '● Нет собеседника';
+                        attP2pPill.classList.remove('live');
+                    }
+                }
+                if (attPickBtn) {
+                    attPickBtn.disabled = openCount === 0;
+                }
+            }
+            function setAttachmentsView(open) {
+                isAttachmentsOpen = Boolean(open && currentRoomId);
+                if (isAttachmentsOpen) {
+                    unreadAttachments = 0;
+                    messagesContainer.style.display = 'none';
+                    inputArea.style.display = 'none';
+                    attachmentsPanel.classList.add('active');
+                    renderAttachmentsList();
+                    updateCacheMeterUI();
+                    const openCh = getOpenP2PChannels();
+                    if (openCh.length) {
+                        sendP2PJson(openCh, { t: 'sync-manifest-ask' }, Boolean(cryptoKey)).catch(() => {});
+                    }
+                } else {
+                    attachmentsPanel.classList.remove('active');
+                    messagesContainer.style.display = 'flex';
+                    if (currentRoomId) inputArea.style.display = 'flex';
+                }
+                updateP2PStatusUI();
+                if (typeof updatePinnedBarUI === 'function') updatePinnedBarUI();
+            }
+            function renderAttachmentsList() {
+                if (!attList) return;
+                const items = currentRoomId ? getRoomFiles(currentRoomId) : [];
+                attList.innerHTML = '';
+                if (!items.length) {
+                    const empty = document.createElement('div');
+                    empty.className = 'att-empty';
+                    empty.innerHTML = '<i class="fas fa-folder-open"></i><div>Пока нет P2P-вложений</div><div style="font-size:0.8rem;margin-top:4px;">Перетащите файл, вставьте скрин (Ctrl+V) или нажмите «Отправить файл»</div>';
+                    attList.appendChild(empty);
+                    return;
+                }
+                const sortedItems = items.slice().sort((a, b) => {
+                    const ar = a.status === 'remote' ? 1 : 0;
+                    const br = b.status === 'remote' ? 1 : 0;
+                    if (ar !== br) return ar - br;
+                    const ap = a.pinned ? 1 : 0;
+                    const bp = b.pinned ? 1 : 0;
+                    if (ap !== bp) return bp - ap;
+                    return (b.ts || 0) - (a.ts || 0);
+                });
+                for (let i = 0; i < sortedItems.length; i++) {
+                    const it = sortedItems[i];
+                    const card = document.createElement('div');
+                    card.className = `att-card ${it.dir === 'in' ? 'incoming' : 'outgoing'}${it.pinned ? ' pinned' : ''}${it.status === 'remote' ? ' remote' : ''}`;
+                    card.dataset.fileId = it.id;
+                    if (it.url && it.mime && it.mime.startsWith('image/')) {
+                        const img = document.createElement('img');
+                        img.className = 'att-thumb';
+                        img.src = it.url;
+                        img.alt = it.name;
+                        card.appendChild(img);
+                    } else {
+                        const ic = document.createElement('div');
+                        ic.className = 'att-icon';
+                        const cls = (it.mime || '').startsWith('video/') ? 'fa-file-video'
+                            : (it.mime || '').startsWith('audio/') ? 'fa-file-audio'
+                            : (it.mime || '').includes('pdf') ? 'fa-file-pdf'
+                            : (it.mime || '').includes('zip') || (it.mime || '').includes('rar') ? 'fa-file-archive'
+                            : 'fa-file';
+                        ic.innerHTML = `<i class="fas ${cls}"></i>`;
+                        card.appendChild(ic);
+                    }
+                    const meta = document.createElement('div');
+                    meta.className = 'att-meta';
+                    const nameEl = document.createElement('div');
+                    nameEl.className = 'att-name';
+                    nameEl.textContent = it.name;
+                    const subEl = document.createElement('div');
+                    subEl.className = 'att-sub';
+                    subEl.textContent = formatAttSub(it);
+                    meta.appendChild(nameEl);
+                    meta.appendChild(subEl);
+                    if (it.status === 'progress') {
+                        const prog = document.createElement('div');
+                        prog.className = 'att-prog';
+                        const fill = document.createElement('div');
+                        fill.className = 'att-prog-fill';
+                        fill.style.width = `${Math.round((it.progress || 0) * 100)}%`;
+                        prog.appendChild(fill);
+                        meta.appendChild(prog);
+                    }
+                    card.appendChild(meta);
+
+                    const acts = document.createElement('div');
+                    acts.className = 'att-actions';
+                    if (it.status === 'remote') {
+                        const rdl = document.createElement('button');
+                        rdl.className = 'att-act-btn remote-dl';
+                        rdl.type = 'button';
+                        rdl.title = 'Скачать по P2P';
+                        rdl.innerHTML = '<i class="fas fa-cloud-download-alt"></i>';
+                        rdl.addEventListener('click', () => requestRemoteP2PFile(it));
+                        acts.appendChild(rdl);
+                    }
+                    if (it.status === 'done') {
+                        const pin = document.createElement('button');
+                        pin.className = `att-act-btn pin${it.pinned ? ' active' : ''}`;
+                        pin.type = 'button';
+                        pin.title = it.pinned ? 'Открепить' : 'Закрепить (удаляется из кэша в последнюю очередь)';
+                        pin.innerHTML = '<i class="fas fa-thumbtack"></i>';
+                        pin.addEventListener('click', () => togglePinP2PFile(it));
+                        acts.appendChild(pin);
+                    }
+                    if (it.url && it.status === 'done') {
+                        const dl = document.createElement('a');
+                        dl.className = 'att-act-btn';
+                        dl.href = it.url;
+                        dl.download = it.name;
+                        dl.title = 'Скачать';
+                        dl.innerHTML = '<i class="fas fa-download"></i>';
+                        acts.appendChild(dl);
+                    }
+                    const del = document.createElement('button');
+                    del.className = 'att-act-btn del';
+                    del.type = 'button';
+                    del.title = 'Удалить из кэша';
+                    del.innerHTML = '<i class="fas fa-trash"></i>';
+                    del.addEventListener('click', () => {
+                        if (it.url) {
+                            try { URL.revokeObjectURL(it.url); } catch (_) {}
+                        }
+                        deleteP2PFileFromCache(it.id);
+                        const arr = getRoomFiles(currentRoomId);
+                        const idx = arr.findIndex(x => x.id === it.id);
+                        if (idx >= 0) arr.splice(idx, 1);
+                        renderAttachmentsList();
+                        updateP2PStatusUI();
+                        const openCh = getOpenP2PChannels();
+                        if (openCh.length) {
+                            sendP2PJson(openCh, { t: 'sync-manifest-ask' }, Boolean(cryptoKey)).catch(() => {});
+                        }
+                    });
+                    acts.appendChild(del);
+                    card.appendChild(acts);
+                    attList.appendChild(card);
+                }
+            }
+            function patchAttachmentProgress(fileId, progress, statusText) {
+                const card = attList ? attList.querySelector(`[data-file-id="${fileId}"]`) : null;
+                if (!card) return;
+                const fill = card.querySelector('.att-prog-fill');
+                if (fill) fill.style.width = `${Math.round(progress * 100)}%`;
+                const sub = card.querySelector('.att-sub');
+                if (sub && statusText) sub.textContent = statusText;
+            }
+            function closeP2PPeer(peerId) {
+                const p = p2pPeers.get(peerId);
+                if (!p) return;
+                p.pendingCandidates = [];
+                try { if (p.dc) p.dc.close(); } catch (_) {}
+                try { if (p.pc) p.pc.close(); } catch (_) {}
+                p2pPeers.delete(peerId);
+                // Убираем отключившегося пира из списка держателей ещё не скачанных файлов
+                if (currentRoomId) {
+                    const list = getRoomFiles(currentRoomId);
+                    let changed = false;
+                    for (let i = list.length - 1; i >= 0; i--) {
+                        const it = list[i];
+                        if (it.status === 'remote' && Array.isArray(it.peerIds)) {
+                            it.peerIds = it.peerIds.filter(pid => pid !== peerId);
+                            if (it.peerIds.length === 0) {
+                                list.splice(i, 1);
+                                changed = true;
+                            }
+                        }
+                    }
+                    if (changed && isAttachmentsOpen) renderAttachmentsList();
+                }
+                const outRef = p2pOutgoingSignalRefs.get(peerId);
+                if (outRef) {
+                    try { outRef.onDisconnect().cancel().catch(() => {}); } catch (_) {}
+                    try { outRef.remove().catch(() => {}); } catch (_) {}
+                    p2pOutgoingSignalRefs.delete(peerId);
+                }
+                const childRef = p2pSignalChildRefs.get(peerId);
+                if (childRef) {
+                    try { childRef.off(); } catch (_) {}
+                    p2pSignalChildRefs.delete(peerId);
+                }
+                updateP2PStatusUI();
+            }
+            function teardownP2PRoom() {
+                Array.from(p2pPeers.keys()).forEach(closeP2PPeer);
+                p2pOutgoingSignalRefs.forEach(ref => {
+                    try { ref.onDisconnect().cancel().catch(() => {}); } catch (_) {}
+                    try { ref.remove().catch(() => {}); } catch (_) {}
+                });
+                p2pOutgoingSignalRefs.clear();
+                p2pSignalChildRefs.forEach(ref => { try { ref.off(); } catch (_) {} });
+                p2pSignalChildRefs.clear();
+                if (p2pSignalRef) {
+                    p2pSignalRef.off();
+                    p2pSignalRef.remove().catch(() => {});
+                    p2pSignalRef = null;
+                }
+                p2pSignalRoomId = null;
+                p2pOtherOnline = 0;
+                p2pIncomingBuffers.clear();
+                p2pRequestedSyncIds.clear();
+                if (isAttachmentsOpen) setAttachmentsView(false);
+                updateP2PStatusUI();
+            }
+            function sendP2PSignal(roomId, toId, payload) {
+                if (!roomId || !toId) return;
+                if (!p2pPeers.has(toId)) return; // не пишем сигналы уже отключившемуся пиру
+                let outRef = p2pOutgoingSignalRefs.get(toId);
+                if (!outRef) {
+                    outRef = db.ref(`rooms/${roomId}/rtc/${toId}/${userId}`);
+                    outRef.onDisconnect().remove().catch(() => {});
+                    p2pOutgoingSignalRefs.set(toId, outRef);
+                }
+                outRef.push({
+                    ...payload,
+                    ts: Date.now()
+                }).catch(() => {});
+            }
+            function cleanupStaleRtcSignals(roomId, onlineIdSet) {
+                if (!roomId) return;
+                const now = Date.now();
+                const last = p2pLastCleanupTsByRoom.get(roomId) || 0;
+                if (now - last < 15000) return;
+                p2pLastCleanupTsByRoom.set(roomId, now);
+                db.ref(`rooms/${roomId}/rtc`).once('value').then((snap) => {
+                    if (!snap || !snap.exists()) return;
+                    const all = snap.val() || {};
+                    Object.entries(all).forEach(([targetUid, senders]) => {
+                        if (!onlineIdSet.has(targetUid)) {
+                            db.ref(`rooms/${roomId}/rtc/${targetUid}`).remove().catch(() => {});
+                            return;
+                        }
+                        if (!senders || typeof senders !== 'object') return;
+                        Object.entries(senders).forEach(([senderUid, msgs]) => {
+                            if (!onlineIdSet.has(senderUid)) {
+                                db.ref(`rooms/${roomId}/rtc/${targetUid}/${senderUid}`).remove().catch(() => {});
+                                return;
+                            }
+                            if (!msgs || typeof msgs !== 'object') return;
+                            Object.entries(msgs).forEach(([k, m]) => {
+                                if (!m || (m.ts && now - m.ts > 120000)) {
+                                    db.ref(`rooms/${roomId}/rtc/${targetUid}/${senderUid}/${k}`).remove().catch(() => {});
+                                }
+                            });
+                        });
+                    });
+                }).catch(() => {});
+            }
+            async function flushPendingCandidates(entry) {
+                if (!entry || !entry.pc || !entry.pc.remoteDescription || !entry.pc.remoteDescription.type) return;
+                while (entry.pendingCandidates && entry.pendingCandidates.length > 0) {
+                    const cand = entry.pendingCandidates.shift();
+                    try {
+                        await entry.pc.addIceCandidate(new RTCIceCandidate(cand));
+                    } catch (_) {}
+                }
+            }
+            function bindDataChannel(peerId, dc) {
+                dc.binaryType = 'arraybuffer';
+                dc.onopen = () => {
+                    updateP2PStatusUI();
+                    setTimeout(() => { sendP2PSyncManifest(dc); }, 350);
+                };
+                dc.onclose = () => {
+                    updateP2PStatusUI();
+                };
+                dc.onerror = () => {
+                    updateP2PStatusUI();
+                };
+                dc.onmessage = async (ev) => {
+                    if (typeof ev.data === 'string') {
+                        let msg;
+                        try { msg = JSON.parse(ev.data); } catch (_) { return; }
+                        if (msg.t === 'enc' && msg.d && cryptoKey) {
+                            const dec = await decryptMessage(msg.d, cryptoKey);
+                            try { msg = JSON.parse(dec); } catch (_) { return; }
+                        }
+                        if (msg.t === 'sync-manifest-ask' && currentRoomId) {
+                            sendP2PSyncManifest(dc);
+                            return;
+                        }
+                        if (msg.t === 'sync-manifest' && Array.isArray(msg.items) && currentRoomId) {
+                            const list = getRoomFiles(currentRoomId);
+                            let added = false;
+                            for (const meta of msg.items) {
+                                if (!meta || !meta.id) continue;
+                                const existing = list.find(x => x.id === meta.id);
+                                if (existing) {
+                                    if (existing.status === 'remote') {
+                                        if (!Array.isArray(existing.peerIds)) existing.peerIds = [];
+                                        if (!existing.peerIds.includes(peerId)) existing.peerIds.push(peerId);
+                                    }
+                                    continue;
+                                }
+                                list.push({
+                                    id: meta.id,
+                                    name: meta.name || 'file',
+                                    size: meta.size || 0,
+                                    mime: meta.mime || 'application/octet-stream',
+                                    dir: 'in',
+                                    progress: 0,
+                                    url: null,
+                                    status: 'remote',
+                                    peerId,
+                                    peerIds: [peerId],
+                                    ts: meta.ts || Date.now(),
+                                    enc: Boolean(cryptoKey),
+                                    sha256: meta.sha256 || null,
+                                    verified: undefined,
+                                    cached: false
+                                });
+                                added = true;
+                            }
+                            if (added) {
+                                if (isAttachmentsOpen) renderAttachmentsList();
+                                updateP2PStatusUI();
+                            }
+                            return;
+                        }
+                        if (msg.t === 'sync-request' && msg.id && currentRoomId) {
+                            const rec = await getCachedP2PFileById(msg.id);
+                            if (rec && rec.roomId === currentRoomId && rec.blob) {
+                                sendCachedRecordToPeer(dc, rec).catch(() => {});
+                            }
+                            return;
+                        }
+                        if (msg.t === 'file-start' && msg.id && currentRoomId) {
+                            if (p2pIncomingBuffers.has(msg.id)) return;
+                            const existingItem = getRoomFiles(currentRoomId).find(x => x.id === msg.id);
+                            if (existingItem && existingItem.status === 'done') return;
+                            const item = existingItem || {
+                                id: msg.id, name: msg.name || 'file', size: msg.size || 0,
+                                mime: msg.mime || 'application/octet-stream', dir: 'in',
+                                progress: 0, url: null, status: 'progress', peerId, ts: Date.now(),
+                                enc: Boolean(msg.enc), sha256: msg.sha256 || null, verified: undefined, cached: false
+                            };
+                            item.name = msg.name || item.name;
+                            item.size = msg.size || item.size;
+                            item.mime = msg.mime || item.mime;
+                            item.status = 'progress';
+                            item.progress = 0;
+                            item.enc = Boolean(msg.enc);
+                            item.sha256 = msg.sha256 || item.sha256 || null;
+                            if (!existingItem) getRoomFiles(currentRoomId).push(item);
+                            p2pIncomingBuffers.set(msg.id, {
+                                meta: msg, chunks: [], received: 0, item, roomId: currentRoomId,
+                                queue: Promise.resolve()
+                            });
+                            if (!msg.sync) {
+                                notifyIncomingAttachment(currentRoomId, item.name, item.size);
+                            }
+                            if (!isAttachmentsOpen) {
+                                unreadAttachments++;
+                                showStatus(`📎 Входящий файл P2P: ${item.name}`);
+                            }
+                            updateP2PStatusUI();
+                            if (isAttachmentsOpen) renderAttachmentsList();
+                        } else if (msg.t === 'file-end' && msg.id) {
+                            const buf = p2pIncomingBuffers.get(msg.id);
+                            if (!buf) return;
+                            await buf.queue;
+                            const blob = new Blob(buf.chunks, { type: buf.meta.mime || 'application/octet-stream' });
+                            buf.item.url = URL.createObjectURL(blob);
+                            buf.item.progress = 1;
+                            buf.item.status = 'done';
+                            const expectedHash = msg.sha256 || buf.meta.sha256 || null;
+                            if (expectedHash) {
+                                const actualHash = await computeSha256Hex(blob);
+                                buf.item.sha256 = expectedHash;
+                                buf.item.verified = Boolean(actualHash && actualHash === expectedHash);
+                            }
+                            const saved = await saveP2PFileToCache({
+                                id: buf.item.id, roomId: buf.roomId, name: buf.item.name,
+                                size: blob.size, mime: buf.item.mime, dir: 'in', ts: buf.item.ts,
+                                peerId: buf.item.peerId, enc: buf.item.enc,
+                                sha256: buf.item.sha256, verified: buf.item.verified, pinned: Boolean(buf.item.pinned), blob
+                            });
+                            buf.item.cached = saved;
+                            p2pIncomingBuffers.delete(msg.id);
+                            p2pRequestedSyncIds.delete(msg.id);
+                            if (isAttachmentsOpen) renderAttachmentsList();
+                            else showStatus(`${buf.item.enc ? '🔒' : '✅'} Файл получен (P2P): ${buf.item.name}`);
+                        }
+                    } else if (ev.data instanceof ArrayBuffer) {
+                        const view = new Uint8Array(ev.data);
+                        const idLen = view[0];
+                        if (!idLen || view.length <= 1 + idLen) return;
+                        const fileId = new TextDecoder().decode(view.subarray(1, 1 + idLen));
+                        const rawPayload = view.slice(1 + idLen);
+                        const buf = p2pIncomingBuffers.get(fileId);
+                        if (!buf) return;
+                        buf.queue = buf.queue.then(async () => {
+                            let plain = rawPayload;
+                            if (buf.meta.enc) {
+                                if (!cryptoKey) return;
+                                try {
+                                    plain = await decryptP2PBytes(rawPayload, cryptoKey);
+                                } catch (_) {
+                                    return;
+                                }
+                            }
+                            buf.chunks.push(plain);
+                            buf.received += plain.byteLength;
+                            const prog = buf.meta.size > 0 ? Math.min(1, buf.received / buf.meta.size) : 0;
+                            buf.item.progress = prog;
+                            if (isAttachmentsOpen) {
+                                patchAttachmentProgress(fileId, prog, formatAttSub(buf.item));
+                            }
+                        });
+                    }
+                };
+            }
+            function ensureP2PPeer(roomId, peerId) {
+                if (!roomId || !peerId || peerId === userId) return null;
+                if (p2pPeers.has(peerId)) return p2pPeers.get(peerId);
+                const isOfferer = userId < peerId;
+                const pc = new RTCPeerConnection(P2P_ICE_CFG);
+                const entry = { pc, dc: null, isOfferer, pendingCandidates: [] };
+                p2pPeers.set(peerId, entry);
+
+                pc.onicecandidate = (e) => {
+                    if (e.candidate) {
+                        sendP2PSignal(roomId, peerId, { cand: e.candidate.toJSON() });
+                    }
+                };
+                pc.onconnectionstatechange = () => {
+                    if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+                        closeP2PPeer(peerId);
+                    } else {
+                        updateP2PStatusUI();
+                    }
+                };
+                pc.oniceconnectionstatechange = () => {
+                    updateP2PStatusUI();
+                };
+                if (isOfferer) {
+                    const dc = pc.createDataChannel('kefir-files', { ordered: true });
+                    entry.dc = dc;
+                    bindDataChannel(peerId, dc);
+                    pc.createOffer()
+                        .then(offer => pc.setLocalDescription(offer))
+                        .then(() => sendP2PSignal(roomId, peerId, { sdp: pc.localDescription.toJSON() }))
+                        .catch(() => {});
+                } else {
+                    pc.ondatachannel = (ev) => {
+                        entry.dc = ev.channel;
+                        bindDataChannel(peerId, ev.channel);
+                    };
+                }
+                return entry;
+            }
+            function initP2PSignaling(roomId) {
+                if (p2pSignalRoomId === roomId && p2pSignalRef) return;
+                teardownP2PRoom();
+                p2pSignalRoomId = roomId;
+                p2pSignalRef = db.ref(`rooms/${roomId}/rtc/${userId}`);
+                p2pSignalRef.onDisconnect().remove();
+                p2pSignalRef.on('child_added', (fromSnap) => {
+                    const fromId = fromSnap.key;
+                    if (!fromId || fromId === userId) return;
+                    if (p2pSignalChildRefs.has(fromId)) return;
+                    const fromRef = fromSnap.ref;
+                    p2pSignalChildRefs.set(fromId, fromRef);
+                    fromRef.on('child_added', async (msgSnap) => {
+                        const msg = msgSnap.val();
+                        setTimeout(() => { msgSnap.ref.remove().catch(() => {}); }, 0);
+                        if (!msg) return;
+                        if (msg.ts && Date.now() - msg.ts > 60000) return;
+                        const entry = ensureP2PPeer(roomId, fromId);
+                        if (!entry || entry.pc.signalingState === 'closed') return;
+                        try {
+                            if (msg.sdp) {
+                                const desc = new RTCSessionDescription(msg.sdp);
+                                if (desc.type === 'offer') {
+                                    if (entry.pc.signalingState !== 'stable') {
+                                        if (entry.isOfferer) return;
+                                        await entry.pc.setLocalDescription({ type: 'rollback' });
+                                    }
+                                    await entry.pc.setRemoteDescription(desc);
+                                    await flushPendingCandidates(entry);
+                                    const answer = await entry.pc.createAnswer();
+                                    await entry.pc.setLocalDescription(answer);
+                                    sendP2PSignal(roomId, fromId, { sdp: entry.pc.localDescription.toJSON() });
+                                } else if (desc.type === 'answer') {
+                                    if (entry.pc.signalingState !== 'have-local-offer') return;
+                                    await entry.pc.setRemoteDescription(desc);
+                                    await flushPendingCandidates(entry);
+                                }
+                            } else if (msg.cand) {
+                                if (!entry.pc.remoteDescription || !entry.pc.remoteDescription.type) {
+                                    entry.pendingCandidates.push(msg.cand);
+                                } else {
+                                    await entry.pc.addIceCandidate(new RTCIceCandidate(msg.cand));
+                                }
+                            }
+                        } catch (err) {
+                            console.warn('P2P signal error:', err);
+                        }
+                    });
+                });
+            }
+            function syncP2PPeersWithPresence(roomId, otherUserIds) {
+                p2pOtherOnline = otherUserIds.length;
+                if (otherUserIds.length > 0) {
+                    initP2PSignaling(roomId);
+                    otherUserIds.forEach(pid => ensureP2PPeer(roomId, pid));
+                }
+                const activeSet = new Set(otherUserIds);
+                Array.from(p2pPeers.keys()).forEach(pid => {
+                    if (!activeSet.has(pid)) closeP2PPeer(pid);
+                });
+                const onlineWithMe = new Set(otherUserIds);
+                onlineWithMe.add(userId);
+                cleanupStaleRtcSignals(roomId, onlineWithMe);
+                updateP2PStatusUI();
+            }
+            async function sendP2PJson(channels, obj, useEnc) {
+                let raw = JSON.stringify(obj);
+                if (useEnc && cryptoKey) {
+                    const encData = await encryptMessage(raw, cryptoKey);
+                    raw = JSON.stringify({ t: 'enc', d: encData });
+                }
+                for (const { dc } of channels) {
+                    if (dc.readyState === 'open') dc.send(raw);
+                }
+            }
+            async function sendFileOverP2P(file) {
+                const channels = getOpenP2PChannels();
+                if (!channels.length || !currentRoomId) {
+                    showStatus('Нет активного P2P-подключения', true);
+                    return;
+                }
+                const roomId = currentRoomId;
+                const useEnc = Boolean(cryptoKey);
+                const fileId = 'f_' + randomAlnum(10).toLowerCase();
+                const idBytes = new TextEncoder().encode(fileId);
+                const sha256 = await computeSha256Hex(file);
+                const meta = {
+                    t: 'file-start',
+                    id: fileId,
+                    name: file.name || 'file',
+                    size: file.size || 0,
+                    mime: file.type || 'application/octet-stream',
+                    enc: useEnc,
+                    sha256
+                };
+                const item = {
+                    id: fileId, name: meta.name, size: meta.size, mime: meta.mime,
+                    dir: 'out', progress: 0,
+                    url: URL.createObjectURL(file),
+                    status: 'progress', peerId: 'all', ts: Date.now(),
+                    enc: useEnc, sha256, verified: sha256 ? true : undefined, cached: false
+                };
+                getRoomFiles(roomId).push(item);
+                if (isAttachmentsOpen) renderAttachmentsList();
+
+                await sendP2PJson(channels, meta, useEnc);
+                const waitBuffer = (dc) => new Promise((resolve) => {
+                    if (dc.bufferedAmount < 262144 || dc.readyState !== 'open') return resolve();
+                    dc.bufferedAmountLowThreshold = 65536;
+                    const done = () => { dc.removeEventListener('bufferedamountlow', done); resolve(); };
+                    dc.addEventListener('bufferedamountlow', done);
+                    setTimeout(done, 500);
+                });
+                let offset = 0;
+                while (offset < file.size) {
+                    const slice = file.slice(offset, offset + P2P_CHUNK_SIZE);
+                    const ab = await slice.arrayBuffer();
+                    let payload = new Uint8Array(ab);
+                    if (useEnc) payload = await encryptP2PBytes(payload, cryptoKey);
+                    const packet = new Uint8Array(1 + idBytes.length + payload.byteLength);
+                    packet[0] = idBytes.length;
+                    packet.set(idBytes, 1);
+                    packet.set(payload, 1 + idBytes.length);
+                    for (const { dc } of channels) {
+                        if (dc.readyState !== 'open') continue;
+                        await waitBuffer(dc);
+                        if (dc.readyState === 'open') dc.send(packet.buffer);
+                    }
+                    offset += ab.byteLength;
+                    const prog = file.size > 0 ? Math.min(1, offset / file.size) : 1;
+                    item.progress = prog;
+                    if (isAttachmentsOpen) {
+                        patchAttachmentProgress(fileId, prog, formatAttSub(item));
+                    }
+                }
+                await sendP2PJson(channels, { t: 'file-end', id: fileId, sha256 }, useEnc);
+                item.progress = 1;
+                item.status = 'done';
+                item.cached = await saveP2PFileToCache({
+                    id: item.id, roomId, name: item.name, size: item.size, mime: item.mime,
+                    dir: 'out', ts: item.ts, peerId: 'all', enc: item.enc,
+                    sha256: item.sha256, verified: item.verified, pinned: Boolean(item.pinned), blob: file
+                });
+                if (isAttachmentsOpen) renderAttachmentsList();
+                updateP2PStatusUI();
+                showStatus(`${useEnc ? '🔒' : '✅'} Отправлено по P2P: ${meta.name}`);
+            }
+
+            if (attachBtn) {
+                attachBtn.addEventListener('click', () => setAttachmentsView(!isAttachmentsOpen));
+            }
+            if (attBackBtn) {
+                attBackBtn.addEventListener('click', () => setAttachmentsView(false));
+            }
+            if (attPickBtn && attFileInput) {
+                attPickBtn.addEventListener('click', () => attFileInput.click());
+                attFileInput.addEventListener('change', async () => {
+                    const files = Array.from(attFileInput.files || []);
+                    attFileInput.value = '';
+                    for (const f of files) await sendFileOverP2P(f);
+                });
+            }
+            if (attachmentsPanel) {
+                attachmentsPanel.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    if (attSendZone) attSendZone.classList.add('dragover');
+                });
+                attachmentsPanel.addEventListener('dragleave', (e) => {
+                    if (e.target === attachmentsPanel && attSendZone) attSendZone.classList.remove('dragover');
+                });
+                attachmentsPanel.addEventListener('drop', async (e) => {
+                    e.preventDefault();
+                    if (attSendZone) attSendZone.classList.remove('dragover');
+                    const files = Array.from(e.dataTransfer.files || []);
+                    for (const f of files) await sendFileOverP2P(f);
+                });
+            }
+            // Вставка скриншотов и файлов из буфера обмена (Ctrl+V)
+            document.addEventListener('paste', async (e) => {
+                if (!currentRoomId || !e.clipboardData || !e.clipboardData.items) return;
+                const pastedFiles = [];
+                for (const item of e.clipboardData.items) {
+                    if (item.kind === 'file') {
+                        const f = item.getAsFile();
+                        if (!f) continue;
+                        if (f.name && f.name !== 'image.png' && f.name !== 'blob') {
+                            pastedFiles.push(f);
+                        } else {
+                            const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+                            const ext = (f.type && f.type.split('/')[1]) ? f.type.split('/')[1].replace('jpeg', 'jpg') : 'png';
+                            pastedFiles.push(new File([f], `screenshot-${stamp}.${ext}`, { type: f.type || 'image/png' }));
+                        }
+                    }
+                }
+                if (!pastedFiles.length) return;
+                e.preventDefault();
+                if (!getOpenP2PChannels().length) {
+                    showStatus('Скриншот не отправлен: дождитесь P2P-подключения', true);
+                    return;
+                }
+                for (const f of pastedFiles) await sendFileOverP2P(f);
+            });
+
 function setupRoomPresence(roomId) {
     if (!roomId) return;
     
@@ -4014,7 +5977,9 @@ function setupRoomPresence(roomId) {
                 roomOnlineCount.textContent = onlineCount;
                 
                 // Update peer status (показываем есть ли кто-то кроме нас)
-                const otherOnlineCount = allUsers.filter(u => u.id !== userId).length;
+                const otherOnlineIds = allUsers.filter(u => u.id !== userId).map(u => u.id);
+                const otherOnlineCount = otherOnlineIds.length;
+                syncP2PPeersWithPresence(roomId, otherOnlineIds);
                 if (otherOnlineCount > 0) {
                     peerStatus.innerHTML = '<i class="fas fa-circle"></i> в сети';
                     peerStatus.className = 'status-badge online';
@@ -4032,6 +5997,7 @@ function setupRoomPresence(roomId) {
                
                 roomOnlineCount.textContent = '0';
                 onlineStatusInRooms.set(roomId, false);
+                syncP2PPeersWithPresence(roomId, []);
                 peerStatus.innerHTML = '<i class="fas fa-circle"></i> не в сети';
                 peerStatus.className = 'status-badge offline';
                 updateRoomOnlineStatus(roomId, false);
@@ -4359,6 +6325,7 @@ ensureAllRoomMenuListeners()
                     if (connectedRef) connectedRef.off();
                     if (globalPresenceRef) globalPresenceRef.off();
                     if (roomPresenceRef) roomPresenceRef.off();
+                    teardownP2PRoom();
                     detachCurrentMessagesListener();
                     Array.from(menuLastMsgListeners.keys()).forEach((roomId) => {
                         detachMenuLastMessageListener(roomId);
