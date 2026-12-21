@@ -1775,7 +1775,26 @@ html, body {
             justify-content: center;
             flex-shrink: 0;
         }
+        .att-back-btn { position: relative; }
         .att-back-btn:hover { border-color: var(--accent); }
+        .att-back-badge {
+            position: absolute;
+            top: -4px;
+            right: -4px;
+            min-width: 17px;
+            height: 17px;
+            padding: 0 4px;
+            border-radius: 9px;
+            background: #3b82f6;
+            color: #fff;
+            font-size: 0.68rem;
+            font-weight: 700;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid var(--bg-primary);
+        }
+        .att-back-badge.show { display: flex; }
         .att-title { font-weight: 700; font-size: 1.05rem; white-space: nowrap; }
         .att-p2p-pill {
             font-size: 0.75rem;
@@ -1855,6 +1874,111 @@ html, body {
             color: #fff;
             background: #3b82f6;
         }
+        .att-subtabs {
+            display: flex;
+            gap: 8px;
+            padding: 10px 20px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(15, 16, 30, 0.65);
+            flex-shrink: 0;
+        }
+        .att-subtab {
+            flex: 1;
+            max-width: 180px;
+            padding: 7px 14px;
+            border-radius: 18px;
+            border: 1px solid var(--border);
+            background: var(--bg-tertiary);
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: all 0.18s ease;
+        }
+        .att-subtab:hover { color: var(--text-primary); border-color: rgba(123, 110, 246, 0.45); }
+        .att-subtab.active {
+            background: rgba(59, 130, 246, 0.2);
+            border-color: #3b82f6;
+            color: #93c5fd;
+        }
+        .att-thumb, .att-icon.playable { cursor: pointer; }
+        .media-viewer-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 10050;
+            background: rgba(6, 7, 16, 0.92);
+            backdrop-filter: blur(10px);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            gap: 14px;
+        }
+        .media-viewer-overlay.show { display: flex; }
+        .media-viewer-topbar {
+            width: 100%;
+            max-width: 960px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            color: var(--text-primary);
+        }
+        .media-viewer-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex: 1;
+        }
+        .media-viewer-actions { display: flex; gap: 8px; flex-shrink: 0; }
+        .media-viewer-body {
+            width: 100%;
+            max-width: 960px;
+            max-height: calc(100vh - 110px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .media-viewer-body img,
+        .media-viewer-body video {
+            max-width: 100%;
+            max-height: calc(100vh - 120px);
+            border-radius: 14px;
+            box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6);
+            outline: none;
+        }
+        .media-viewer-body audio {
+            width: 100%;
+            max-width: 480px;
+        }
+        .message-edited-badge {
+            font-size: 0.68rem;
+            opacity: 0.7;
+            margin-right: 4px;
+            font-style: italic;
+        }
+        .edit-panel {
+            background: rgba(59, 130, 246, 0.14);
+            border-left: 3px solid #3b82f6;
+            padding: 8px 14px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 8px;
+            width: 100%;
+        }
+        .edit-panel-content { min-width: 0; flex: 1; }
+        .edit-panel-title { font-size: 0.76rem; color: #60a5fa; font-weight: 600; display: flex; align-items: center; gap: 5px; }
+        .edit-panel-text { font-size: 0.84rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .att-card.pinned {
             border-color: rgba(245, 158, 11, 0.55);
             background: rgba(245, 158, 11, 0.06);
@@ -2053,7 +2177,7 @@ html, body {
             <div class="attachments-panel" id="attachmentsPanel">
                 <div class="att-topbar">
                     <div class="att-topbar-left">
-                        <button class="att-back-btn" id="attBackBtn" title="Назад в чат"><i class="fas fa-arrow-left"></i></button>
+                        <button class="att-back-btn" id="attBackBtn" title="Назад в чат"><i class="fas fa-arrow-left"></i><span class="att-back-badge" id="attBackBadge">0</span></button>
                         <span class="att-title"><i class="fas fa-paperclip"></i> Вложения P2P</span>
                     </div>
                     <span class="att-p2p-pill" id="attP2pPill">● Ожидание P2P</span>
@@ -2072,6 +2196,14 @@ html, body {
                     </button>
                     <input type="file" id="attFileInput" multiple style="display: none;">
                 </div>
+                <div class="att-subtabs" id="attSubtabs">
+                    <button class="att-subtab active" type="button" data-att-tab="media" id="attTabMedia">
+                        <i class="fas fa-photo-video"></i> Медиа <span id="attCountMedia">(0)</span>
+                    </button>
+                    <button class="att-subtab" type="button" data-att-tab="files" id="attTabFiles">
+                        <i class="fas fa-file-alt"></i> Файлы <span id="attCountFiles">(0)</span>
+                    </button>
+                </div>
                 <div class="att-list" id="attList">
                     <div class="att-empty" id="attEmpty">
                         <i class="fas fa-folder-open"></i>
@@ -2082,6 +2214,15 @@ html, body {
             </div>
 
             <div class="input-area" id="inputArea" style="display: none;">
+                <div id="editPanel" class="edit-panel" style="display: none;">
+                    <div class="edit-panel-content">
+                        <div class="edit-panel-title"><i class="fas fa-pen"></i> Редактирование сообщения</div>
+                        <div class="edit-panel-text" id="editMessagePreview"></div>
+                    </div>
+                    <button class="close-reply-btn" id="closeEditBtn" type="button" title="Отменить редактирование">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
                 <!-- Панель ответа (теперь над полем ввода) -->
                 <div id="replyPanel" class="reply-panel" style="display: none;">
                     <div class="reply-panel-content">
@@ -2110,6 +2251,16 @@ html, body {
             </div>
     </div>
 
+    <div class="media-viewer-overlay" id="mediaViewerOverlay">
+        <div class="media-viewer-topbar">
+            <div class="media-viewer-title" id="mediaViewerTitle"></div>
+            <div class="media-viewer-actions">
+                <a class="att-act-btn" id="mediaViewerDl" download title="Скачать"><i class="fas fa-download"></i></a>
+                <button class="att-act-btn del" id="mediaViewerClose" type="button" title="Закрыть"><i class="fas fa-times"></i></button>
+            </div>
+        </div>
+        <div class="media-viewer-body" id="mediaViewerBody"></div>
+    </div>
     <div class="msg-ctx-backdrop" id="msgCtxBackdrop"></div>
     <div class="msg-ctx-menu" id="msgCtxMenu"></div>
     <div class="notification" id="statusMessage"></div>
@@ -2175,6 +2326,7 @@ html, body {
             }
 // Состояние для ответа на сообщение
 let replyToMessage = null; // { id, text, from, authorName }
+let editingMessage = null; // { id, text }
 let roomsState = new Map();
 let menuLastMsgListeners = new Map();
 
@@ -3608,7 +3760,7 @@ if (msgCtxBackdrop) {
         e.preventDefault();
         closeMessageContextMenu();
         const under = document.elementFromPoint(e.clientX, e.clientY);
-        const msgUnder = under ? under.closest('.message') : null;
+        const msgUnder = under ? (under.closest('.message') || under.closest('.message-wrapper')) : null;
         if (msgUnder && (!under || !under.closest('a'))) {
             msgUnder.dispatchEvent(new MouseEvent('contextmenu', {
                 bubbles: true,
@@ -3760,6 +3912,16 @@ function openMessageContextMenu(x, y, info) {
     msgCtxMenu.appendChild(pinItem);
 
     if (info.isOwn) {
+        const editItem = document.createElement('button');
+        editItem.type = 'button';
+        editItem.className = 'msg-ctx-item';
+        editItem.innerHTML = '<i class="fas fa-pen"></i> <span>Редактировать</span>';
+        editItem.addEventListener('click', () => {
+            closeMessageContextMenu();
+            startEditMessage(info.messageId, info.text);
+        });
+        msgCtxMenu.appendChild(editItem);
+
         const delItem = document.createElement('button');
         delItem.type = 'button';
         delItem.className = 'msg-ctx-item danger';
@@ -3813,14 +3975,79 @@ async function scrollToRepliedMessage(targetId) {
     }, 1550);
 }
 
+const editPanelEl = document.getElementById('editPanel');
+const editMessagePreviewEl = document.getElementById('editMessagePreview');
+const closeEditBtnEl = document.getElementById('closeEditBtn');
+if (closeEditBtnEl) closeEditBtnEl.addEventListener('click', () => cancelEditMessage(true));
+
+function startEditMessage(messageId, currentText) {
+    if (!messageId) return;
+    cancelReply();
+    editingMessage = { id: messageId, text: currentText || '' };
+    if (editMessagePreviewEl) editMessagePreviewEl.textContent = currentText || '';
+    if (editPanelEl) editPanelEl.style.display = 'flex';
+    messageInput.value = currentText || '';
+    messageInput.focus();
+    try { messageInput.setSelectionRange(messageInput.value.length, messageInput.value.length); } catch (_) {}
+}
+
+function cancelEditMessage(clearInput = false) {
+    editingMessage = null;
+    if (editPanelEl) editPanelEl.style.display = 'none';
+    if (clearInput && messageInput) messageInput.value = '';
+}
+
 function cancelReply() {
     replyToMessage = null;
     replyPanel.style.display = 'none';
 }
 
-// Обновленная функция отправки сообщения с поддержкой ответов
+// Обновленная функция отправки сообщения с поддержкой ответов и редактирования
 async function sendMessage(text) {
     if (!currentRoomId || !cryptoKey || !text.trim()) return;
+    if (editingMessage && editingMessage.id) {
+        const editId = editingMessage.id;
+        try {
+            const encrypted = await encryptMessage(text, cryptoKey);
+            await db.ref(`rooms/${currentRoomId}/messages/${editId}`).update({
+                text: encrypted,
+                edited: true,
+                editedAt: Date.now()
+            });
+            if (currentPinnedMessage && currentPinnedMessage.id === editId) {
+                await db.ref(`rooms/${currentRoomId}/pinnedMessage`).update({
+                    text: encrypted,
+                    encrypted: true
+                }).catch(() => {});
+            }
+            // Обновляем цитату replyTo во всех сообщениях, которые отвечают на отредактированное
+            const shortReplyPlain = text.substring(0, 50) + (text.length > 50 ? '...' : '');
+            const encryptedReplyShort = await encryptMessage(shortReplyPlain, cryptoKey);
+            db.ref(`rooms/${currentRoomId}/messages`).once('value').then((snap) => {
+                if (!snap || !snap.exists()) return;
+                const updates = {};
+                snap.forEach((child) => {
+                    const v = child.val();
+                    if (v && v.replyTo && v.replyTo.id === editId) {
+                        updates[`${child.key}/replyTo/text`] = encryptedReplyShort;
+                        updates[`${child.key}/replyTo/encrypted`] = true;
+                    }
+                });
+                if (Object.keys(updates).length > 0) {
+                    db.ref(`rooms/${currentRoomId}/messages`).update(updates).catch(() => {});
+                }
+            }).catch(() => {});
+            document.querySelectorAll(`.reply-quote[data-reply-target="${editId}"] .reply-quote-text`).forEach((el) => {
+                el.textContent = shortReplyPlain;
+            });
+            cancelEditMessage(true);
+            showStatus('✏️ Сообщение изменено');
+        } catch (err) {
+            console.error('Edit error:', err);
+            showStatus('Ошибка редактирования', true);
+        }
+        return;
+    }
     syncGlobalPresenceState();
 
     try {
@@ -3989,6 +4216,7 @@ async function switchRoom(roomId) {
     // Снимаем слушатели только открытой комнаты (menuLastMsgListeners оставляем активными для всех комнат)
     detachCurrentMessagesListener();
     closeMessageContextMenu();
+    cancelEditMessage();
     teardownP2PRoom();
     if (peerPresenceRef) peerPresenceRef.off();
     if (roomPresenceRef) roomPresenceRef.off();
@@ -4359,6 +4587,11 @@ function setupMessagesListener(roomId, key) {
         if (currentLastTimestamp === null || (msg.ts || 0) >= currentLastTimestamp) {
             if ((msg.ts || 0) > latestLoadedTimestamp) latestLoadedTimestamp = msg.ts || 0;
             addMessageToUI(decrypted, isOwn, msg.ts, msg.delivered || false, snapshot.key, msg.from, msg);
+            if (!isOwn && typeof isAttachmentsOpen !== 'undefined' && isAttachmentsOpen && (msg.ts || 0) >= appStartTimestamp - 3000) {
+                missedMessageIdsInAttachments.add(snapshot.key);
+                if (typeof updateAttBackBadgeUI === 'function') updateAttBackBadgeUI();
+                showStatus('💬 Новое сообщение в этом чате');
+            }
 
             if (!isOwn && (msg.ts || 0) >= listenerStartedAt - 2000) {
                 triggerIncomingAlert(roomId, snapshot.key, msg, true);
@@ -4400,6 +4633,34 @@ function setupMessagesListener(roomId, key) {
 
         updateRoomMessageIndicators(roomId);
 
+        if (msg && msg.edited && msg.text && cryptoKey) {
+            const msgElEdit = document.querySelector(`[data-message-id="${snapshot.key}"]`);
+            if (msgElEdit) {
+                decryptMessage(msg.text, cryptoKey).then((plain) => {
+                    const textSpan = msgElEdit.querySelector('.message-text');
+                    if (textSpan) textSpan.textContent = plain;
+                    msgElEdit.dataset.plainText = plain;
+                    const tEl = msgElEdit.querySelector('.message-time');
+                    if (tEl && !tEl.querySelector('.message-edited-badge')) {
+                        const editedSpan = document.createElement('span');
+                        editedSpan.className = 'message-edited-badge';
+                        editedSpan.textContent = 'ред. ';
+                        tEl.insertBefore(editedSpan, tEl.firstChild);
+                    }
+                }).catch(() => {});
+            }
+        }
+
+        if (msg && msg.replyTo && msg.replyTo.encrypted && msg.replyTo.text && cryptoKey) {
+            const msgElReply = document.querySelector(`[data-message-id="${snapshot.key}"]`);
+            const qt = msgElReply ? msgElReply.querySelector('.reply-quote-text') : null;
+            if (qt) {
+                decryptMessage(msg.replyTo.text, cryptoKey).then((plain) => {
+                    qt.textContent = plain;
+                }).catch(() => {});
+            }
+        }
+
         if (msg && msg.delivered === true) {
             const messageElement = document.querySelector(`[data-message-id="${snapshot.key}"]`);
             if (messageElement) {
@@ -4412,6 +4673,7 @@ function setupMessagesListener(roomId, key) {
 
 if (msg && msg.deleted) {
             revokeIncomingAlert(snapshot.key);
+            if (typeof revokeMissedAttachmentMessage === 'function') revokeMissedAttachmentMessage(snapshot.key);
             const messageElement = document.querySelector(`[data-message-id="${snapshot.key}"]`);
             if (messageElement) {
                 messageElement.closest('.message-wrapper').remove();
@@ -4422,6 +4684,7 @@ if (msg && msg.deleted) {
     messagesRemovedHandler = (snapshot) => {
         if (snapshot && snapshot.key) {
             revokeIncomingAlert(snapshot.key);
+            if (typeof revokeMissedAttachmentMessage === 'function') revokeMissedAttachmentMessage(snapshot.key);
             const messageElement = document.querySelector(`[data-message-id="${snapshot.key}"]`);
             if (messageElement) {
                 const wrapper = messageElement.closest('.message-wrapper');
@@ -4463,11 +4726,15 @@ function createMessageElement(text, isOwn, timestamp, isDelivered, messageId, me
     // ----- ОСНОВНОЙ БЛОК СООБЩЕНИЯ -----
     const msgEl = document.createElement('div');
     msgEl.className = `message ${isOwn ? 'own' : 'other'}`;
-    msgEl.textContent = text;
+    const msgTextEl = document.createElement('span');
+    msgTextEl.className = 'message-text';
+    msgTextEl.textContent = text;
+    msgEl.appendChild(msgTextEl);
     if (messageId) {
         msgEl.dataset.messageId = messageId;
     }
     msgEl.dataset.ts = String(timestamp || 0);
+    msgEl.dataset.plainText = text;
     
     // ----- ЦИТАТА (если это ответ на другое сообщение) -----
     if (msgData && msgData.replyTo) {
@@ -4526,6 +4793,12 @@ function createMessageElement(text, isOwn, timestamp, isDelivered, messageId, me
     });
     
     timeEl.textContent = timeText;
+    if (msgData && msgData.edited) {
+        const editedSpan = document.createElement('span');
+        editedSpan.className = 'message-edited-badge';
+        editedSpan.textContent = 'ред. ';
+        timeEl.insertBefore(editedSpan, timeEl.firstChild);
+    }
     
     // ----- СТАТУС ДОСТАВКИ (только для своих сообщений) -----
     if (isOwn) {
@@ -4551,7 +4824,7 @@ function createMessageElement(text, isOwn, timestamp, isDelivered, messageId, me
     replyBtn.title = 'Ответить';
     replyBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        setReplyTo(messageId, text, messageFrom);
+        setReplyTo(messageId, msgEl.dataset.plainText !== undefined ? msgEl.dataset.plainText : text, messageFrom);
     });
     contentDiv.appendChild(replyBtn);
 
@@ -4597,7 +4870,7 @@ function createMessageElement(text, isOwn, timestamp, isDelivered, messageId, me
             if (!pointerDown || isSwiping) return;
             longPressed = true;
             if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) {}
-            openMessageContextMenu(e.clientX, e.clientY, { messageId, text, isOwn, messageFrom });
+            openMessageContextMenu(e.clientX, e.clientY, { messageId, text: msgEl.dataset.plainText !== undefined ? msgEl.dataset.plainText : text, isOwn, messageFrom });
         }, 450);
     };
 
@@ -4639,18 +4912,18 @@ function createMessageElement(text, isOwn, timestamp, isDelivered, messageId, me
             setTimeout(() => { contentDiv.style.transition = ''; }, 200);
             if (shouldReply) {
                 if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) {}
-                setReplyTo(messageId, text, messageFrom);
+                setReplyTo(messageId, msgEl.dataset.plainText !== undefined ? msgEl.dataset.plainText : text, messageFrom);
             }
         }
         isSwiping = false;
         swipedDx = 0;
     };
 
-    msgEl.addEventListener('pointerdown', onPointerDown);
-    msgEl.addEventListener('contextmenu', (e) => {
+    wrapper.addEventListener('pointerdown', onPointerDown);
+    wrapper.addEventListener('contextmenu', (e) => {
         if (e.target.closest('a')) return;
         e.preventDefault();
-        openMessageContextMenu(e.clientX, e.clientY, { messageId, text, isOwn, messageFrom });
+        openMessageContextMenu(e.clientX, e.clientY, { messageId, text: msgEl.dataset.plainText !== undefined ? msgEl.dataset.plainText : text, isOwn, messageFrom });
     });
 
     wrapper.appendChild(contentDiv);
@@ -4811,6 +5084,84 @@ function setupGlobalPresence() {
             const attEmpty = document.getElementById('attEmpty');
             const attCacheText = document.getElementById('attCacheText');
             const attCacheFill = document.getElementById('attCacheFill');
+            const attTabMedia = document.getElementById('attTabMedia');
+            const attTabFiles = document.getElementById('attTabFiles');
+            const attCountMedia = document.getElementById('attCountMedia');
+            const attCountFiles = document.getElementById('attCountFiles');
+            const mediaViewerOverlay = document.getElementById('mediaViewerOverlay');
+            const mediaViewerTitle = document.getElementById('mediaViewerTitle');
+            const mediaViewerBody = document.getElementById('mediaViewerBody');
+            const mediaViewerDl = document.getElementById('mediaViewerDl');
+            const mediaViewerClose = document.getElementById('mediaViewerClose');
+            let currentAttTab = 'media';
+
+            function isMediaMime(mime) {
+                const m = String(mime || '').toLowerCase();
+                return m.startsWith('image/') || m.startsWith('video/') || m.startsWith('audio/');
+            }
+            function closeMediaViewer() {
+                if (!mediaViewerOverlay) return;
+                mediaViewerOverlay.classList.remove('show');
+                if (mediaViewerBody) {
+                    mediaViewerBody.querySelectorAll('video, audio').forEach(el => { try { el.pause(); } catch (_) {} });
+                    mediaViewerBody.innerHTML = '';
+                }
+            }
+            function openMediaViewer(item) {
+                if (!mediaViewerOverlay || !mediaViewerBody || !item || !item.url) return;
+                if (mediaViewerTitle) mediaViewerTitle.textContent = item.name || 'Медиа';
+                if (mediaViewerDl) {
+                    mediaViewerDl.href = item.url;
+                    mediaViewerDl.download = item.name || 'file';
+                    mediaViewerDl.onclick = (ev) => {
+                        if (window.AndroidBridge && typeof window.AndroidBridge.saveFileBase64 === 'function') {
+                            ev.preventDefault();
+                            saveBlobViaAndroidBridge(item.url, item.name, item.mime);
+                        }
+                    };
+                }
+                mediaViewerBody.innerHTML = '';
+                const m = String(item.mime || '').toLowerCase();
+                if (m.startsWith('image/')) {
+                    const img = document.createElement('img');
+                    img.src = item.url;
+                    img.alt = item.name || '';
+                    mediaViewerBody.appendChild(img);
+                } else if (m.startsWith('video/')) {
+                    const vid = document.createElement('video');
+                    vid.src = item.url;
+                    vid.controls = true;
+                    vid.autoplay = true;
+                    vid.playsInline = true;
+                    mediaViewerBody.appendChild(vid);
+                } else if (m.startsWith('audio/')) {
+                    const aud = document.createElement('audio');
+                    aud.src = item.url;
+                    aud.controls = true;
+                    aud.autoplay = true;
+                    mediaViewerBody.appendChild(aud);
+                }
+                mediaViewerOverlay.classList.add('show');
+            }
+            if (mediaViewerClose) mediaViewerClose.addEventListener('click', closeMediaViewer);
+            if (mediaViewerOverlay) {
+                mediaViewerOverlay.addEventListener('click', (e) => {
+                    if (e.target === mediaViewerOverlay) closeMediaViewer();
+                });
+            }
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMediaViewer(); });
+            if (attTabMedia) attTabMedia.addEventListener('click', () => {
+                currentAttTab = 'media';
+                attTabMedia.classList.add('active');
+                if (attTabFiles) attTabFiles.classList.remove('active');
+                renderAttachmentsList();
+            });
+            if (attTabFiles) attTabFiles.addEventListener('click', () => {
+                currentAttTab = 'files';
+                attTabFiles.classList.add('active');
+                if (attTabMedia) attTabMedia.classList.remove('active');
+                renderAttachmentsList();
+            });
 
             const P2P_ICE_CFG = {
                 iceServers: [
@@ -4914,6 +5265,19 @@ function setupGlobalPresence() {
             let p2pOtherOnline = 0;
             let isAttachmentsOpen = false;
             let unreadAttachments = 0;
+            const missedMessageIdsInAttachments = new Set();
+            const attBackBadge = document.getElementById('attBackBadge');
+            function updateAttBackBadgeUI() {
+                if (!attBackBadge) return;
+                const cnt = missedMessageIdsInAttachments.size;
+                attBackBadge.textContent = cnt > 9 ? '9+' : String(cnt);
+                attBackBadge.classList.toggle('show', cnt > 0 && isAttachmentsOpen);
+            }
+            function revokeMissedAttachmentMessage(msgKey) {
+                if (msgKey && missedMessageIdsInAttachments.delete(msgKey)) {
+                    updateAttBackBadgeUI();
+                }
+            }
             const p2pFilesByRoom = new Map(); // roomId -> [ { id, name, size, mime, dir, progress, url, status, peerId, ts, enc, sha256, verified, cached } ]
             const p2pIncomingBuffers = new Map(); // fileId -> { meta, chunks, received, item, roomId, queue }
             let p2pCacheDbPromise = null;
@@ -4953,24 +5317,26 @@ function setupGlobalPresence() {
                 const rows = await getAllCachedP2PRows();
                 const used = rows.reduce((sum, r) => sum + (r.size || (r.blob ? r.blob.size : 0)), 0);
                 let quota = 0;
+                let browserUsage = 0;
                 if (navigator.storage && typeof navigator.storage.estimate === 'function') {
                     try {
                         const est = await navigator.storage.estimate();
                         if (est && est.quota) quota = est.quota;
+                        if (est && est.usage) browserUsage = est.usage;
                     } catch (_) {}
                 }
-                const limit = quota > 0 ? Math.floor(quota * 0.85) : P2P_CACHE_FALLBACK_LIMIT;
-                return { used, quota, limit, count: rows.length, rows };
+                const limit = quota > 0 ? Math.floor(quota * 0.70) : P2P_CACHE_FALLBACK_LIMIT;
+                return { used, browserUsage: Math.max(used, browserUsage), quota, limit, count: rows.length, rows };
             }
             async function updateCacheMeterUI() {
                 if (!attCacheText) return;
                 try {
                     const { used, quota, limit } = await getCacheQuotaInfo();
-                    const effectiveMax = quota > 0 ? quota : limit;
+                    const effectiveMax = limit;
                     if (quota > 0) {
                         attCacheText.innerHTML = `<i class="fas fa-database"></i> Кэш: <strong>${formatFileSize(used)}</strong> / ${formatFileSize(effectiveMax)}`;
                     } else {
-                        attCacheText.innerHTML = `<i class="fas fa-database"></i> Кэш: <strong>${formatFileSize(used)}</strong> (лимит браузера неизвестен)`;
+                        attCacheText.innerHTML = `<i class="fas fa-database"></i> Кэш: <strong>${formatFileSize(used)}</strong> / ${formatFileSize(effectiveMax)}`;
                     }
                     if (attCacheFill) {
                         const pct = effectiveMax > 0 ? Math.min(100, (used / effectiveMax) * 100) : 0;
@@ -4992,10 +5358,10 @@ function setupGlobalPresence() {
                     }
                 }
             }
-            async function evictCacheIfNeeded(neededBytes, protectId) {
+            async function evictCacheIfNeeded(neededBytes, protectId, forceEvict = false) {
                 const info = await getCacheQuotaInfo();
-                let used = info.used;
-                if (used + neededBytes <= info.limit) return 0;
+                let used = info.browserUsage;
+                if (!forceEvict && used + neededBytes <= info.limit) return 0;
                 // Незакреплённые старые — в первую очередь; закреплённые — в самую последнюю
                 const candidates = info.rows
                     .filter(r => r.id !== protectId)
@@ -5034,7 +5400,7 @@ function setupGlobalPresence() {
                     });
                     let res = await putOnce();
                     if (!res.ok && res.err && res.err.name === 'QuotaExceededError') {
-                        const freed = await evictCacheIfNeeded(record.blob.size * 2, record.id);
+                        const freed = await evictCacheIfNeeded(record.blob.size, record.id, true);
                         if (freed > 0) res = await putOnce();
                     }
                     updateCacheMeterUI();
@@ -5264,7 +5630,10 @@ function setupGlobalPresence() {
                     }
                 }
                 if (attPickBtn) {
-                    attPickBtn.disabled = openCount === 0;
+                    attPickBtn.disabled = !currentRoomId;
+                    attPickBtn.innerHTML = openCount > 0
+                        ? '<i class="fas fa-file-upload"></i> Отправить файл'
+                        : '<i class="fas fa-save"></i> Сохранить в кэш';
                 }
             }
             function setAttachmentsView(open) {
@@ -5281,21 +5650,36 @@ function setupGlobalPresence() {
                         sendP2PJson(openCh, { t: 'sync-manifest-ask' }, Boolean(cryptoKey)).catch(() => {});
                     }
                 } else {
+                    const hadMissed = missedMessageIdsInAttachments.size > 0;
+                    missedMessageIdsInAttachments.clear();
+                    updateAttBackBadgeUI();
                     attachmentsPanel.classList.remove('active');
                     messagesContainer.style.display = 'flex';
                     if (currentRoomId) inputArea.style.display = 'flex';
+                    if (hadMissed && messagesContainer) {
+                        requestAnimationFrame(() => {
+                            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                        });
+                    }
                 }
                 updateP2PStatusUI();
                 if (typeof updatePinnedBarUI === 'function') updatePinnedBarUI();
             }
             function renderAttachmentsList() {
                 if (!attList) return;
-                const items = currentRoomId ? getRoomFiles(currentRoomId) : [];
+                const allItems = currentRoomId ? getRoomFiles(currentRoomId) : [];
+                const mediaCount = allItems.filter(x => isMediaMime(x.mime)).length;
+                const filesCount = allItems.length - mediaCount;
+                if (attCountMedia) attCountMedia.textContent = `(${mediaCount})`;
+                if (attCountFiles) attCountFiles.textContent = `(${filesCount})`;
+
+                const items = allItems.filter(x => currentAttTab === 'media' ? isMediaMime(x.mime) : !isMediaMime(x.mime));
                 attList.innerHTML = '';
                 if (!items.length) {
                     const empty = document.createElement('div');
                     empty.className = 'att-empty';
-                    empty.innerHTML = '<i class="fas fa-folder-open"></i><div>Пока нет P2P-вложений</div><div style="font-size:0.8rem;margin-top:4px;">Перетащите файл, вставьте скрин (Ctrl+V) или нажмите «Отправить файл»</div>';
+                    const label = currentAttTab === 'media' ? 'медиафайлов (фото, видео, музыка)' : 'файлов';
+                    empty.innerHTML = `<i class="fas ${currentAttTab === 'media' ? 'fa-photo-video' : 'fa-folder-open'}"></i><div>Пока нет ${label}</div><div style="font-size:0.8rem;margin-top:4px;">Перетащите файл, вставьте скрин (Ctrl+V) или добавьте кнопкой выше</div>`;
                     attList.appendChild(empty);
                     return;
                 }
@@ -5318,16 +5702,23 @@ function setupGlobalPresence() {
                         img.className = 'att-thumb';
                         img.src = it.url;
                         img.alt = it.name;
+                        img.title = 'Открыть фото';
+                        img.addEventListener('click', () => openMediaViewer(it));
                         card.appendChild(img);
                     } else {
                         const ic = document.createElement('div');
-                        ic.className = 'att-icon';
+                        const isPlayable = Boolean(it.url && it.status === 'done' && ((it.mime || '').startsWith('video/') || (it.mime || '').startsWith('audio/')));
+                        ic.className = `att-icon${isPlayable ? ' playable' : ''}`;
                         const cls = (it.mime || '').startsWith('video/') ? 'fa-file-video'
                             : (it.mime || '').startsWith('audio/') ? 'fa-file-audio'
                             : (it.mime || '').includes('pdf') ? 'fa-file-pdf'
                             : (it.mime || '').includes('zip') || (it.mime || '').includes('rar') ? 'fa-file-archive'
                             : 'fa-file';
                         ic.innerHTML = `<i class="fas ${cls}"></i>`;
+                        if (isPlayable) {
+                            ic.title = 'Смотреть / слушать';
+                            ic.addEventListener('click', () => openMediaViewer(it));
+                        }
                         card.appendChild(ic);
                     }
                     const meta = document.createElement('div');
@@ -5380,27 +5771,30 @@ function setupGlobalPresence() {
                         dl.innerHTML = '<i class="fas fa-download"></i>';
                         acts.appendChild(dl);
                     }
-                    const del = document.createElement('button');
-                    del.className = 'att-act-btn del';
-                    del.type = 'button';
-                    del.title = 'Удалить из кэша';
-                    del.innerHTML = '<i class="fas fa-trash"></i>';
-                    del.addEventListener('click', () => {
-                        if (it.url) {
-                            try { URL.revokeObjectURL(it.url); } catch (_) {}
-                        }
-                        deleteP2PFileFromCache(it.id);
-                        const arr = getRoomFiles(currentRoomId);
-                        const idx = arr.findIndex(x => x.id === it.id);
-                        if (idx >= 0) arr.splice(idx, 1);
-                        renderAttachmentsList();
-                        updateP2PStatusUI();
-                        const openCh = getOpenP2PChannels();
-                        if (openCh.length) {
-                            sendP2PJson(openCh, { t: 'sync-manifest-ask' }, Boolean(cryptoKey)).catch(() => {});
-                        }
-                    });
-                    acts.appendChild(del);
+                    if (it.status !== 'remote') {
+                        const del = document.createElement('button');
+                        del.className = 'att-act-btn del';
+                        del.type = 'button';
+                        del.title = 'Удалить из кэша';
+                        del.innerHTML = '<i class="fas fa-trash"></i>';
+                        del.addEventListener('click', () => {
+                            if (it.url) {
+                                try { URL.revokeObjectURL(it.url); } catch (_) {}
+                            }
+                            deleteP2PFileFromCache(it.id);
+                            const arr = getRoomFiles(currentRoomId);
+                            const idx = arr.findIndex(x => x.id === it.id);
+                            if (idx >= 0) arr.splice(idx, 1);
+                            renderAttachmentsList();
+                            updateP2PStatusUI();
+                            const openCh = getOpenP2PChannels();
+                            if (openCh.length) {
+                                sendP2PJson(openCh, { t: 'file-removed', id: it.id }, Boolean(cryptoKey)).catch(() => {});
+                                sendP2PJson(openCh, { t: 'sync-manifest-ask' }, Boolean(cryptoKey)).catch(() => {});
+                            }
+                        });
+                        acts.appendChild(del);
+                    }
                     card.appendChild(acts);
                     attList.appendChild(card);
                 }
@@ -5542,6 +5936,22 @@ function setupGlobalPresence() {
                         if (msg.t === 'enc' && msg.d && cryptoKey) {
                             const dec = await decryptMessage(msg.d, cryptoKey);
                             try { msg = JSON.parse(dec); } catch (_) { return; }
+                        }
+                        if (msg.t === 'file-removed' && msg.id && currentRoomId) {
+                            const list = getRoomFiles(currentRoomId);
+                            const idx = list.findIndex(x => x.id === msg.id);
+                            if (idx >= 0 && list[idx].status === 'remote') {
+                                const it = list[idx];
+                                if (Array.isArray(it.peerIds)) {
+                                    it.peerIds = it.peerIds.filter(pid => pid !== peerId);
+                                }
+                                if (!Array.isArray(it.peerIds) || it.peerIds.length === 0) {
+                                    list.splice(idx, 1);
+                                }
+                                if (isAttachmentsOpen) renderAttachmentsList();
+                                updateP2PStatusUI();
+                            }
+                            return;
                         }
                         if (msg.t === 'sync-manifest-ask' && currentRoomId) {
                             sendP2PSyncManifest(dc);
@@ -5793,12 +6203,44 @@ function setupGlobalPresence() {
                 }
             }
             async function sendFileOverP2P(file) {
-                const channels = getOpenP2PChannels();
-                if (!channels.length || !currentRoomId) {
-                    showStatus('Нет активного P2P-подключения', true);
+                if (!currentRoomId) {
+                    showStatus('Сначала откройте чат', true);
                     return;
                 }
+                const channels = getOpenP2PChannels();
                 const roomId = currentRoomId;
+                if (!channels.length) {
+                    const useEnc = Boolean(cryptoKey);
+                    const fileId = 'f_' + randomAlnum(10).toLowerCase();
+                    const sha256 = await computeSha256Hex(file);
+                    const item = {
+                        id: fileId,
+                        name: file.name || 'file',
+                        size: file.size || 0,
+                        mime: file.type || 'application/octet-stream',
+                        dir: 'out',
+                        progress: 1,
+                        url: URL.createObjectURL(file),
+                        status: 'done',
+                        peerId: 'local',
+                        ts: Date.now(),
+                        enc: useEnc,
+                        sha256,
+                        verified: sha256 ? true : undefined,
+                        cached: false,
+                        pinned: false
+                    };
+                    item.cached = await saveP2PFileToCache({
+                        id: item.id, roomId, name: item.name, size: item.size, mime: item.mime,
+                        dir: 'out', ts: item.ts, peerId: 'local', enc: item.enc,
+                        sha256: item.sha256, verified: item.verified, pinned: false, blob: file
+                    });
+                    getRoomFiles(roomId).push(item);
+                    if (isAttachmentsOpen) renderAttachmentsList();
+                    updateP2PStatusUI();
+                    showStatus(`💾 Сохранено в кэш: ${item.name}`);
+                    return;
+                }
                 const useEnc = Boolean(cryptoKey);
                 const fileId = 'f_' + randomAlnum(10).toLowerCase();
                 const idBytes = new TextEncoder().encode(fileId);
@@ -5913,10 +6355,6 @@ function setupGlobalPresence() {
                 }
                 if (!pastedFiles.length) return;
                 e.preventDefault();
-                if (!getOpenP2PChannels().length) {
-                    showStatus('Скриншот не отправлен: дождитесь P2P-подключения', true);
-                    return;
-                }
                 for (const f of pastedFiles) await sendFileOverP2P(f);
             });
 
