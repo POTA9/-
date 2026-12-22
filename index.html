@@ -3738,16 +3738,25 @@ async function markMessagesAsDelivered(roomId) {
                 
                 try {
                     // Mark message as deleted in Firebase
-                    const messageRef = db.ref(`rooms/${currentRoomId}/messages/${messageId}`);
-                    await messageRef.update({
-                        deleted: true,
-                        deletedBy: userId,
-                        deletedAt: Date.now()
-                    });
-                    await db.ref(`rooms/${currentRoomId}/messages/${messageId}`).remove();
-                    if (currentPinnedMessage && currentPinnedMessage.id === messageId) {
-                        await db.ref(`rooms/${currentRoomId}/pinnedMessage`).remove().catch(() => {});
+
+                    
+                    const repliesSnap = await db.ref(`rooms/${currentRoomId}/messages`).once('value');
+                    const updates = {
+                        [`rooms/${currentRoomId}/messages/${messageId}`]: null
+                    };
+                    if (repliesSnap && repliesSnap.exists()) {
+                        repliesSnap.forEach((child) => {
+                            const val = child.val();
+                            if (val && val.replyTo && val.replyTo.id === messageId) {
+                                updates[`rooms/${currentRoomId}/messages/${child.key}/replyTo`] = null;
+                            }
+                        });
                     }
+                    if (currentPinnedMessage && currentPinnedMessage.id === messageId) {
+                        updates[`rooms/${currentRoomId}/pinnedMessage`] = null;
+                    }
+                    await db.ref().update(updates);
+
                     showStatus('✅ Сообщение удалено');
                 } catch (error) {
                     console.error('Error deleting message:', error);
@@ -4740,15 +4749,19 @@ function setupMessagesListener(roomId, key) {
             }
         }
 
-        if (msg && msg.replyTo && msg.replyTo.encrypted && msg.replyTo.text && cryptoKey) {
-            const msgElReply = document.querySelector(`[data-message-id="${snapshot.key}"]`);
-            const qt = msgElReply ? msgElReply.querySelector('.reply-quote-text') : null;
+        const msgElReply = document.querySelector(`[data-message-id="${snapshot.key}"]`);
+        const existingQuote = msgElReply ? msgElReply.querySelector('.reply-quote') : null;
+        if (!msg || !msg.replyTo || msg.replyTo.deleted) {
+            if (existingQuote) existingQuote.remove();
+        } else if (msg.replyTo.encrypted && msg.replyTo.text && cryptoKey) {
+            const qt = existingQuote ? existingQuote.querySelector('.reply-quote-text') : null;
             if (qt) {
                 decryptMessage(msg.replyTo.text, cryptoKey).then((plain) => {
                     qt.textContent = plain;
                 }).catch(() => {});
             }
         }
+
 
         if (msg && msg.delivered === true) {
             const messageElement = document.querySelector(`[data-message-id="${snapshot.key}"]`);
@@ -4826,7 +4839,7 @@ function createMessageElement(text, isOwn, timestamp, isDelivered, messageId, me
     msgEl.dataset.plainText = text;
     
     // ----- ЦИТАТА (если это ответ на другое сообщение) -----
-    if (msgData && msgData.replyTo) {
+    if (msgData && msgData.replyTo && !msgData.replyTo.deleted) {
         const replyQuote = document.createElement('div');
         replyQuote.className = 'reply-quote';
         
