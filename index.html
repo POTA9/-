@@ -4096,10 +4096,12 @@ async function sendMessage(text) {
         try {
             const encrypted = await encryptMessage(text, cryptoKey);
             await db.ref(`rooms/${currentRoomId}/messages/${editId}`).update({
-                text: encrypted,
+                data: encrypted,
                 edited: true,
                 editedAt: Date.now()
             });
+          
+
             if (currentPinnedMessage && currentPinnedMessage.id === editId) {
                 await db.ref(`rooms/${currentRoomId}/pinnedMessage`).update({
                     text: encrypted,
@@ -4719,10 +4721,11 @@ function setupMessagesListener(roomId, key) {
 
         updateRoomMessageIndicators(roomId);
 
-        if (msg && msg.edited && msg.text && cryptoKey) {
+     const cipher = msg && (msg.data || msg.text);
+        if (msg && msg.edited && cipher && cryptoKey) {
             const msgElEdit = document.querySelector(`[data-message-id="${snapshot.key}"]`);
             if (msgElEdit) {
-                decryptMessage(msg.text, cryptoKey).then((plain) => {
+                decryptMessage(cipher, cryptoKey).then((plain) => {
                     const textSpan = msgElEdit.querySelector('.message-text');
                     if (textSpan) textSpan.textContent = plain;
                     msgElEdit.dataset.plainText = plain;
