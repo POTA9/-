@@ -5665,6 +5665,30 @@ function setupGlobalPresence() {
                 updateP2PStatusUI();
                 if (typeof updatePinnedBarUI === 'function') updatePinnedBarUI();
             }
+
+function performDeleteAttachment(item) {
+    if (!item || !item.id || !currentRoomId) return;
+
+    if (item.url) {
+        try { URL.revokeObjectURL(item.url); } catch (_) {}
+    }
+
+    deleteP2PFileFromCache(item.id);
+    const arr = getRoomFiles(currentRoomId);
+    const idx = arr.findIndex(x => x.id === item.id);
+    if (idx >= 0) arr.splice(idx, 1);
+
+    renderAttachmentsList();
+    updateP2PStatusUI();
+
+    const openCh = getOpenP2PChannels();
+    if (openCh.length) {
+        sendP2PJson(openCh, { t: 'file-removed', id: item.id }, Boolean(cryptoKey)).catch(() => {});
+        sendP2PJson(openCh, { t: 'sync-manifest-ask' }, Boolean(cryptoKey)).catch(() => {});
+    }
+}
+
+
             function renderAttachmentsList() {
                 if (!attList) return;
                 const allItems = currentRoomId ? getRoomFiles(currentRoomId) : [];
@@ -5777,22 +5801,14 @@ function setupGlobalPresence() {
                         del.type = 'button';
                         del.title = 'Удалить из кэша';
                         del.innerHTML = '<i class="fas fa-trash"></i>';
-                        del.addEventListener('click', () => {
-                            if (it.url) {
-                                try { URL.revokeObjectURL(it.url); } catch (_) {}
-                            }
-                            deleteP2PFileFromCache(it.id);
-                            const arr = getRoomFiles(currentRoomId);
-                            const idx = arr.findIndex(x => x.id === it.id);
-                            if (idx >= 0) arr.splice(idx, 1);
-                            renderAttachmentsList();
-                            updateP2PStatusUI();
-                            const openCh = getOpenP2PChannels();
-                            if (openCh.length) {
-                                sendP2PJson(openCh, { t: 'file-removed', id: it.id }, Boolean(cryptoKey)).catch(() => {});
-                                sendP2PJson(openCh, { t: 'sync-manifest-ask' }, Boolean(cryptoKey)).catch(() => {});
-                            }
-                        });
+del.addEventListener('click', () => {
+    showConfirm(
+        'Удалить вложение?',
+        `Вы уверены, что хотите удалить "${it.name || 'файл'}" из кэша?`,
+        () => performDeleteAttachment(it)
+    );
+});
+
                         acts.appendChild(del);
                     }
                     card.appendChild(acts);
