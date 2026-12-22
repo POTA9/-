@@ -3788,13 +3788,27 @@ document.addEventListener('pointerdown', (e) => {
     closeMessageContextMenu();
 });
 
+let recentSelectionEndUntil = 0;
+
 document.addEventListener('selectionchange', () => {
-    if (!msgCtxMenu || !msgCtxMenu.classList.contains('show')) return;
     const sel = window.getSelection ? window.getSelection() : null;
-    if (sel && sel.toString().trim().length > 0) {
-        closeMessageContextMenu();
+    const hasText = Boolean(sel && !sel.isCollapsed && sel.toString().trim().length > 0);
+    if (hasText) {
+        recentSelectionEndUntil = Date.now() + 300;
+        if (msgCtxMenu && msgCtxMenu.classList.contains('show')) {
+            closeMessageContextMenu();
+        }
+    } else if (recentSelectionEndUntil > 0) {
+        recentSelectionEndUntil = Date.now() + 250;
     }
 });
+function hasActiveTextSelection(targetEl) {
+    const sel = window.getSelection ? window.getSelection() : null;
+    if (!sel || sel.isCollapsed || !sel.toString().trim()) return false;
+    if (!targetEl || !sel.anchorNode || !sel.focusNode) return true;
+    return targetEl.contains(sel.anchorNode) || targetEl.contains(sel.focusNode);
+}
+
 
 
 if (msgCtxBackdrop) {
@@ -4909,8 +4923,9 @@ function createMessageElement(text, isOwn, timestamp, isDelivered, messageId, me
         window.addEventListener('pointermove', onPointerMove);
         window.addEventListener('pointerup', onPointerEnd);
         window.addEventListener('pointercancel', onPointerEnd);
+
         pressTimer = setTimeout(() => {
-            if (!pointerDown || isSwiping) return;
+            if (!pointerDown || isSwiping || hasActiveTextSelection(msgEl)) return;
             longPressed = true;
             if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) {}
             openMessageContextMenu(e.clientX, e.clientY, { messageId, text: msgEl.dataset.plainText !== undefined ? msgEl.dataset.plainText : text, isOwn, messageFrom });
@@ -4965,6 +4980,10 @@ function createMessageElement(text, isOwn, timestamp, isDelivered, messageId, me
     wrapper.addEventListener('pointerdown', onPointerDown);
     wrapper.addEventListener('contextmenu', (e) => {
         if (e.target.closest('a')) return;
+        if (hasActiveTextSelection(msgEl)) {
+            closeMessageContextMenu();
+            return;
+        }
         e.preventDefault();
         openMessageContextMenu(e.clientX, e.clientY, { messageId, text: msgEl.dataset.plainText !== undefined ? msgEl.dataset.plainText : text, isOwn, messageFrom });
     });
