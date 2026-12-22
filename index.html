@@ -3773,6 +3773,14 @@ function closeMessageContextMenu() {
     if (msgCtxMenu) msgCtxMenu.classList.remove('show');
     if (msgCtxBackdrop) msgCtxBackdrop.classList.remove('show');
 }
+document.addEventListener('pointerdown', (e) => {
+    if (!msgCtxMenu || !msgCtxMenu.classList.contains('show')) return;
+    if (e.target.closest('.msg-ctx-menu')) return;
+    closeMessageContextMenu();
+});
+
+
+
 if (msgCtxBackdrop) {
     msgCtxBackdrop.addEventListener('click', closeMessageContextMenu);
     msgCtxBackdrop.addEventListener('contextmenu', (e) => {
