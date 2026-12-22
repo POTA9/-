@@ -2111,6 +2111,14 @@ a,
     -webkit-user-select: none;
 }
 
+.message,
+.message-text,
+.reply-quote,
+.reply-quote-text {
+    user-select: text;
+    -webkit-user-select: text;
+    -webkit-touch-callout: default;
+}
 
     </style>
     <!-- Firebase SDK -->
@@ -3774,7 +3782,19 @@ function closeMessageContextMenu() {
     if (msgCtxBackdrop) msgCtxBackdrop.classList.remove('show');
 }
 
+document.addEventListener('pointerdown', (e) => {
+    if (!msgCtxMenu || !msgCtxMenu.classList.contains('show')) return;
+    if (e.target.closest('.msg-ctx-menu')) return;
+    closeMessageContextMenu();
+});
 
+document.addEventListener('selectionchange', () => {
+    if (!msgCtxMenu || !msgCtxMenu.classList.contains('show')) return;
+    const sel = window.getSelection ? window.getSelection() : null;
+    if (sel && sel.toString().trim().length > 0) {
+        closeMessageContextMenu();
+    }
+});
 
 
 if (msgCtxBackdrop) {
