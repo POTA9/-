@@ -3801,14 +3801,20 @@ function closeMessageContextMenu() {
 }
 
 document.addEventListener('pointerdown', (e) => {
+    if (msgCtxMenu && msgCtxMenu.classList.contains('show') && !e.target.closest('.msg-ctx-menu')) {
+        closeMessageContextMenu();
+    }
+
     if (e.target.closest('button, a, input, textarea, .msg-ctx-menu')) return;
     if (e.pointerType === 'touch' && e.target.closest('.message-text')) return;
+
     const sel = window.getSelection ? window.getSelection() : null;
     if (!sel || sel.isCollapsed || !sel.toString().trim()) return;
     try {
         sel.removeAllRanges();
     } catch (_) {}
-});
+}, true);
+
 
 
 let recentSelectionEndUntil = 0;
