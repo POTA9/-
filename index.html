@@ -2542,6 +2542,9 @@ a,
             box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
         }
         .call-tile.is-local video { transform: scaleX(-1); }
+        .call-tile.is-local.rear-cam video { transform: none; }
+        .call-ctrl-btn.flip-cam { display: none; }
+        .call-ctrl-btn.flip-cam.show { display: inline-flex; }
         .call-avatar {
             width: 82px;
             height: 82px;
@@ -2620,6 +2623,98 @@ a,
             height: 62px;
         }
         .call-ctrl-btn.hangup:hover { background: #dc2626; }
+        .notification { z-index: 10080 !important; }
+        .call-min-btn { position: relative; }
+        .call-min-badge {
+            display: none;
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 5px;
+            border-radius: 9px;
+            background: #ef4444;
+            color: #fff;
+            font-size: 0.68rem;
+            font-weight: 700;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+        }
+        .call-min-badge.show { display: inline-flex; }
+        .call-avatar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(255, 255, 255, 0.92);
+            font-size: 1.35rem;
+            cursor: pointer;
+            transition: transform 0.14s ease, opacity 0.14s ease, box-shadow 0.14s ease;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        .call-tile:not(.is-local) .call-avatar:active { transform: scale(0.93); }
+        .call-tile.is-local-muted .call-avatar {
+            opacity: 0.52;
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.7), 0 8px 26px rgba(0, 0, 0, 0.4);
+        }
+        .call-tile.has-video:not(.is-local) { cursor: pointer; }
+        .call-tile-vol-badge {
+            display: none;
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            padding: 3px 7px;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.65);
+            color: #fff;
+            font-size: 0.72rem;
+            font-weight: 600;
+            z-index: 3;
+            backdrop-filter: blur(4px);
+        }
+        .call-tile.is-local-muted .call-tile-vol-badge,
+        .call-tile.has-custom-vol .call-tile-vol-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .call-vol-popup {
+            display: none;
+            position: absolute;
+            left: 50%;
+            top: calc(100% + 8px);
+            transform: translateX(-50%);
+            z-index: 10060;
+            background: rgba(20, 22, 38, 0.96);
+            border: 1px solid rgba(123, 110, 246, 0.45);
+            border-radius: 14px;
+            padding: 8px 12px;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+            white-space: nowrap;
+        }
+        .call-tile.has-video .call-vol-popup {
+            top: auto;
+            bottom: 44px;
+        }
+        .call-vol-popup.show { display: flex; }
+        .call-vol-popup input[type="range"] {
+            width: 110px;
+            accent-color: #7b6ef6;
+            cursor: pointer;
+        }
+        .call-vol-pct {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            min-width: 34px;
+            text-align: right;
+        }
+
 
     </style>
     <!-- Firebase SDK -->
@@ -2835,12 +2930,14 @@ a,
             </div>
             <button class="call-min-btn" id="callMinBtn" type="button" title="Свернуть в чат">
                 <i class="fas fa-compress-alt"></i> В чат
+                <span class="call-min-badge" id="callMinBadge"></span>
             </button>
         </div>
         <div class="call-grid" id="callGrid"></div>
         <div class="call-controls">
             <button class="call-ctrl-btn" id="callMuteBtn" type="button" title="Микрофон"><i class="fas fa-microphone"></i></button>
             <button class="call-ctrl-btn" id="callCamBtn" type="button" title="Камера"><i class="fas fa-video-slash"></i></button>
+            <button class="call-ctrl-btn flip-cam" id="callFlipCamBtn" type="button" title="Переключить камеру"><i class="fas fa-sync-alt"></i></button>
             <button class="call-ctrl-btn hangup" id="callHangupBtn" type="button" title="Завершить звонок"><i class="fas fa-phone"></i></button>
         </div>
     </div>
@@ -5413,10 +5510,16 @@ function setupMessagesListener(roomId, key) {
         if (currentLastTimestamp === null || (msg.ts || 0) >= currentLastTimestamp) {
             if ((msg.ts || 0) > latestLoadedTimestamp) latestLoadedTimestamp = msg.ts || 0;
             addMessageToUI(decrypted, isOwn, msg.ts, msg.delivered || false, snapshot.key, msg.from, msg);
-            if (!isOwn && typeof isAttachmentsOpen !== 'undefined' && isAttachmentsOpen && (msg.ts || 0) >= appStartTimestamp - 3000) {
-                missedMessageIdsInAttachments.add(snapshot.key);
-                if (typeof updateAttBackBadgeUI === 'function') updateAttBackBadgeUI();
-                showStatus('💬 Новое сообщение в этом чате');
+            if (!isOwn && (msg.ts || 0) >= appStartTimestamp - 3000) {
+                if (typeof isAttachmentsOpen !== 'undefined' && isAttachmentsOpen) {
+                    missedMessageIdsInAttachments.add(snapshot.key);
+                    if (typeof updateAttBackBadgeUI === 'function') updateAttBackBadgeUI();
+                    showStatus('💬 Новое сообщение в этом чате');
+                } else if (typeof callInProgress !== 'undefined' && callInProgress && typeof callMinimized !== 'undefined' && !callMinimized) {
+                    if (typeof missedMessageIdsInCall !== 'undefined') missedMessageIdsInCall.add(snapshot.key);
+                    if (typeof updateCallBackBadgeUI === 'function') updateCallBackBadgeUI();
+                    showStatus('💬 Новое сообщение в этом чате');
+                }
             }
 
             if (!isOwn && (msg.ts || 0) >= listenerStartedAt - 2000) {
@@ -6101,9 +6204,13 @@ function setupGlobalPresence() {
             const P2P_ICE_CFG = {
                 iceServers: [
                     { urls: 'stun:stun.l.google.com:19302' },
-                    { urls: 'stun:stun1.l.google.com:19302' }
+                    { urls: 'stun:stun1.l.google.com:19302' },
+                    { urls: 'stun:stun.cloudflare.com:3478' }
                 ]
             };
+            const p2pOnlinePeerIds = new Set();
+            const p2pRetryTimers = new Map();
+            const p2pRetryCounts = new Map();
             const P2P_CHUNK_SIZE = 16384; // 16 KB safe WebRTC chunk
             const P2P_CACHE_DB = 'kefir_p2p_cache_v1';
             const P2P_CACHE_STORE = 'files';
@@ -6211,6 +6318,9 @@ function setupGlobalPresence() {
             function revokeMissedAttachmentMessage(msgKey) {
                 if (msgKey && missedMessageIdsInAttachments.delete(msgKey)) {
                     updateAttBackBadgeUI();
+                }
+                if (msgKey && typeof missedMessageIdsInCall !== 'undefined' && missedMessageIdsInCall.delete(msgKey)) {
+                    if (typeof updateCallBackBadgeUI === 'function') updateCallBackBadgeUI();
                 }
             }
             const p2pFilesByRoom = new Map(); // roomId -> [ { id, name, size, mime, dir, progress, url, status, peerId, ts, enc, sha256, verified, cached } ]
@@ -6583,6 +6693,16 @@ function setupGlobalPresence() {
                     const openCh = getOpenP2PChannels();
                     if (openCh.length) {
                         sendP2PJson(openCh, { t: 'sync-manifest-ask' }, Boolean(cryptoKey)).catch(() => {});
+                    } else if (currentRoomId && p2pOnlinePeerIds.size > 0) {
+                        initP2PSignaling(currentRoomId);
+                        p2pOnlinePeerIds.forEach(pid => {
+                            const ex = p2pPeers.get(pid);
+                            const st = ex && ex.pc ? ex.pc.connectionState : '';
+                            if (!ex || st === 'failed' || st === 'closed' || st === 'disconnected') {
+                                if (ex) closeP2PPeer(pid);
+                                ensureP2PPeer(currentRoomId, pid);
+                            }
+                        });
                     }
                 } else {
                     const hadMissed = missedMessageIdsInAttachments.size > 0;
@@ -6821,6 +6941,12 @@ del.addEventListener('click', () => {
                 p2pOtherOnline = 0;
                 p2pIncomingBuffers.clear();
                 p2pRequestedSyncIds.clear();
+                if (!keepAttachmentsOpen) {
+                    p2pOnlinePeerIds.clear();
+                    p2pRetryTimers.forEach(t => clearTimeout(t));
+                    p2pRetryTimers.clear();
+                    p2pRetryCounts.clear();
+                }
                 if (!keepAttachmentsOpen && isAttachmentsOpen) setAttachmentsView(false);
                 updateP2PStatusUI();
             }
@@ -7062,8 +7188,29 @@ del.addEventListener('click', () => {
                     }
                 };
                 pc.onconnectionstatechange = () => {
-                    if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+                    const st = pc.connectionState;
+                    if (st === 'connected') {
+                        p2pRetryCounts.delete(peerId);
+                        const rt = p2pRetryTimers.get(peerId);
+                        if (rt) { clearTimeout(rt); p2pRetryTimers.delete(peerId); }
+                        updateP2PStatusUI();
+                    } else if (st === 'failed' || st === 'closed') {
                         closeP2PPeer(peerId);
+                        if (currentRoomId === roomId && p2pOnlinePeerIds.has(peerId)) {
+                            const attempts = p2pRetryCounts.get(peerId) || 0;
+                            if (attempts < 5) {
+                                p2pRetryCounts.set(peerId, attempts + 1);
+                                const prevT = p2pRetryTimers.get(peerId);
+                                if (prevT) clearTimeout(prevT);
+                                const delay = Math.min(8000, 1500 * (attempts + 1));
+                                p2pRetryTimers.set(peerId, setTimeout(() => {
+                                    p2pRetryTimers.delete(peerId);
+                                    if (currentRoomId === roomId && p2pOnlinePeerIds.has(peerId) && !p2pPeers.has(peerId)) {
+                                        ensureP2PPeer(roomId, peerId);
+                                    }
+                                }, delay));
+                            }
+                        }
                     } else {
                         updateP2PStatusUI();
                     }
@@ -7101,9 +7248,9 @@ del.addEventListener('click', () => {
                     p2pSignalChildRefs.set(fromId, fromRef);
                     fromRef.on('child_added', async (msgSnap) => {
                         const msg = msgSnap.val();
-                        setTimeout(() => { msgSnap.ref.remove().catch(() => {}); }, 0);
-                        if (!msg) return;
-                        if (msg.ts && Date.now() - msg.ts > 60000) return;
+                        if (!msg) { msgSnap.ref.remove().catch(() => {}); return; }
+                        if (msg.ts && Date.now() - msg.ts > 60000) { msgSnap.ref.remove().catch(() => {}); return; }
+                        msgSnap.ref.remove().catch(() => {});
                         const entry = ensureP2PPeer(roomId, fromId);
                         if (!entry || entry.pc.signalingState === 'closed') return;
                         try {
@@ -7139,6 +7286,8 @@ del.addEventListener('click', () => {
             }
             function syncP2PPeersWithPresence(roomId, otherUserIds) {
                 p2pOtherOnline = otherUserIds.length;
+                p2pOnlinePeerIds.clear();
+                otherUserIds.forEach(pid => p2pOnlinePeerIds.add(pid));
                 if (otherUserIds.length > 0) {
                     initP2PSignaling(roomId);
                     otherUserIds.forEach(pid => ensureP2PPeer(roomId, pid));
@@ -7146,6 +7295,13 @@ del.addEventListener('click', () => {
                 const activeSet = new Set(otherUserIds);
                 Array.from(p2pPeers.keys()).forEach(pid => {
                     if (!activeSet.has(pid)) closeP2PPeer(pid);
+                });
+                Array.from(p2pRetryTimers.keys()).forEach(pid => {
+                    if (!activeSet.has(pid)) {
+                        clearTimeout(p2pRetryTimers.get(pid));
+                        p2pRetryTimers.delete(pid);
+                        p2pRetryCounts.delete(pid);
+                    }
                 });
                 const onlineWithMe = new Set(otherUserIds);
                 onlineWithMe.add(userId);
@@ -7727,9 +7883,56 @@ ensureAllRoomMenuListeners()
             const callRoomTitle = document.getElementById('callRoomTitle');
             const callStatusText = document.getElementById('callStatusText');
             const callMinBtn = document.getElementById('callMinBtn');
+            const callMinBadge = document.getElementById('callMinBadge');
+            const missedMessageIdsInCall = new Set();
+            const callPeerAudioSettings = new Map(); // peerId -> { muted: bool, volume: 0..1 }
+            let openVolPopupPeerId = null;
+
+            function getPeerAudioSettings(peerId) {
+                let s = callPeerAudioSettings.get(peerId);
+                if (!s) {
+                    s = { muted: false, volume: 1 };
+                    callPeerAudioSettings.set(peerId, s);
+                }
+                return s;
+            }
+            function updateCallBackBadgeUI() {
+                if (!callMinBadge) return;
+                const cnt = missedMessageIdsInCall.size;
+                callMinBadge.textContent = cnt > 9 ? '9+' : String(cnt);
+                callMinBadge.classList.toggle('show', cnt > 0 && callInProgress && !callMinimized);
+            }
+            function closeAllCallVolPopups() {
+                openVolPopupPeerId = null;
+                document.querySelectorAll('.call-vol-popup.show').forEach(el => el.classList.remove('show'));
+            }
+            document.addEventListener('pointerdown', (e) => {
+                if (openVolPopupPeerId && !e.target.closest('.call-vol-popup') && !e.target.closest('.call-tile')) {
+                    closeAllCallVolPopups();
+                }
+            });
             const callGrid = document.getElementById('callGrid');
             const callMuteBtn = document.getElementById('callMuteBtn');
             const callCamBtn = document.getElementById('callCamBtn');
+            const callFlipCamBtn = document.getElementById('callFlipCamBtn');
+            let callFacingMode = 'user';
+            let callCanSwitchCamera = false;
+            async function detectSwitchableCamera() {
+                try {
+                    if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+                        const devs = await navigator.mediaDevices.enumerateDevices();
+                        const cams = devs.filter(d => d.kind === 'videoinput');
+                        callCanSwitchCamera = cams.length >= 2;
+                    } else {
+                        callCanSwitchCamera = false;
+                    }
+                } catch (_) {
+                    callCanSwitchCamera = false;
+                }
+                if (callFlipCamBtn) {
+                    callFlipCamBtn.classList.toggle('show', Boolean(callInProgress && callCamOn && callCanSwitchCamera));
+                }
+            }
             const callHangupBtn = document.getElementById('callHangupBtn');
 
             let callRoomId = null;
@@ -7796,6 +7999,9 @@ ensureAllRoomMenuListeners()
                     callCamBtn.classList.toggle('on-cam', callCamOn);
                     callCamBtn.innerHTML = callCamOn ? '<i class="fas fa-video"></i>' : '<i class="fas fa-video-slash"></i>';
                 }
+                if (callFlipCamBtn) {
+                    callFlipCamBtn.classList.toggle('show', Boolean(callInProgress && callCamOn && callCanSwitchCamera));
+                }
                 const sessionKey = `${callStateRoomId || ''}:${Array.from(callRemoteParticipants.keys()).sort().join(',')}`;
                 if (!callInProgress && remoteCount > 0 && callStateRoomId === currentRoomId && callRejectedForKey !== sessionKey) {
                     if (incomingCallTitle) {
@@ -7834,6 +8040,83 @@ ensureAllRoomMenuListeners()
                     av.style.background = isLocal ? 'var(--accent)' : getUserColor(peerId);
                     tile.appendChild(av);
 
+                    if (!isLocal) {
+                        const volBadge = document.createElement('div');
+                        volBadge.className = 'call-tile-vol-badge';
+                        tile.appendChild(volBadge);
+
+                        const volPopup = document.createElement('div');
+                        volPopup.className = 'call-vol-popup';
+                        const slider = document.createElement('input');
+                        slider.type = 'range';
+                        slider.min = '0';
+                        slider.max = '1';
+                        slider.step = '0.05';
+                        const pct = document.createElement('span');
+                        pct.className = 'call-vol-pct';
+                        slider.addEventListener('pointerdown', (e) => e.stopPropagation());
+                        slider.addEventListener('input', () => {
+                            const stAudio = getPeerAudioSettings(peerId);
+                            const vVal = parseFloat(slider.value);
+                            stAudio.volume = vVal;
+                            if (vVal === 0) stAudio.muted = true;
+                            else if (stAudio.muted) stAudio.muted = false;
+                            pct.textContent = `${Math.round(vVal * 100)}%`;
+                            applyPeerAudioUI(tile, peerId);
+                        });
+                        volPopup.appendChild(slider);
+                        volPopup.appendChild(pct);
+                        tile.appendChild(volPopup);
+
+                        let pressT = null;
+                        let longFired = false;
+                        const clearT = () => { if (pressT) { clearTimeout(pressT); pressT = null; } };
+                        const toggleVolPopup = () => {
+                            const wasOpen = openVolPopupPeerId === peerId;
+                            closeAllCallVolPopups();
+                            if (!wasOpen) {
+                                openVolPopupPeerId = peerId;
+                                const stAudio = getPeerAudioSettings(peerId);
+                                slider.value = String(stAudio.muted ? 0 : stAudio.volume);
+                                pct.textContent = `${Math.round((stAudio.muted ? 0 : stAudio.volume) * 100)}%`;
+                                volPopup.classList.add('show');
+                            }
+                        };
+                        tile.addEventListener('pointerdown', (e) => {
+                            if (e.pointerType === 'mouse' && e.button !== 0) return;
+                            if (e.target.closest('.call-vol-popup')) return;
+                            longFired = false;
+                            clearT();
+                            pressT = setTimeout(() => {
+                                longFired = true;
+                                if (navigator.vibrate) try { navigator.vibrate(14); } catch (_) {}
+                                toggleVolPopup();
+                            }, 380);
+                        });
+                        tile.addEventListener('pointerup', (e) => {
+                            if (e.pointerType === 'mouse' && e.button !== 0) return;
+                            if (e.target.closest('.call-vol-popup')) return;
+                            clearT();
+                            if (!longFired) {
+                                if (openVolPopupPeerId === peerId) {
+                                    closeAllCallVolPopups();
+                                    return;
+                                }
+                                const stAudio = getPeerAudioSettings(peerId);
+                                stAudio.muted = !stAudio.muted;
+                                applyPeerAudioUI(tile, peerId);
+                            }
+                        });
+                        tile.addEventListener('pointercancel', clearT);
+                        tile.addEventListener('pointerleave', clearT);
+                        tile.addEventListener('contextmenu', (e) => {
+                            if (e.target.closest('.call-vol-popup')) return;
+                            e.preventDefault();
+                            clearT();
+                            toggleVolPopup();
+                        });
+                    }
+
                     const mic = document.createElement('div');
                     mic.className = 'call-tile-mic';
                     tile.appendChild(mic);
@@ -7852,6 +8135,10 @@ ensureAllRoomMenuListeners()
                     (isLocal ? callCamOn : (!meta || meta.cam !== false))
                 );
                 tile.classList.toggle('has-video', hasLiveVideo);
+                if (isLocal) tile.classList.toggle('rear-cam', callFacingMode === 'environment');
+                if (!isLocal) {
+                    applyPeerAudioUI(tile, peerId);
+                }
                 const mic = tile.querySelector('.call-tile-mic');
                 if (mic) {
                     const isMuted = isLocal ? callMuted : Boolean(meta && meta.muted);
@@ -7862,6 +8149,38 @@ ensureAllRoomMenuListeners()
                 }
             }
 
+            function applyPeerAudioUI(tile, peerId) {
+                if (!tile) return;
+                const stAudio = getPeerAudioSettings(peerId);
+                const vid = tile.querySelector('video');
+                if (vid) {
+                    vid.muted = Boolean(stAudio.muted);
+                    vid.volume = Math.max(0, Math.min(1, stAudio.volume));
+                }
+                const av = tile.querySelector('.call-avatar');
+                if (av) {
+                    if (stAudio.muted || stAudio.volume === 0) {
+                        av.innerHTML = '<i class="fas fa-volume-mute"></i>';
+                    } else if (stAudio.volume < 0.5) {
+                        av.innerHTML = '<i class="fas fa-volume-down"></i>';
+                    } else {
+                        av.innerHTML = '<i class="fas fa-volume-up"></i>';
+                    }
+                }
+                const vb = tile.querySelector('.call-tile-vol-badge');
+                const isCustom = !stAudio.muted && stAudio.volume < 0.99;
+                tile.classList.toggle('is-local-muted', Boolean(stAudio.muted || stAudio.volume === 0));
+                tile.classList.toggle('has-custom-vol', isCustom);
+                if (vb) {
+                    if (stAudio.muted || stAudio.volume === 0) {
+                        vb.innerHTML = '<i class="fas fa-volume-mute"></i> 0%';
+                    } else if (isCustom) {
+                        vb.innerHTML = `<i class="fas fa-volume-down"></i> ${Math.round(stAudio.volume * 100)}%`;
+                    } else {
+                        vb.innerHTML = '';
+                    }
+                }
+            }
             function removeCallTile(peerId) {
                 const el = document.getElementById(`call-tile-${peerId}`);
                 if (el) {
@@ -8157,6 +8476,8 @@ ensureAllRoomMenuListeners()
                 callMinimized = false;
                 callCamOn = false;
                 callMuted = false;
+                callFacingMode = 'user';
+                callCanSwitchCamera = false;
                 Array.from(callPeers.keys()).forEach(closeCallPeer);
                 if (callSignalRef) {
                     try { callSignalRef.off(); } catch (_) {}
@@ -8181,6 +8502,10 @@ ensureAllRoomMenuListeners()
                     localTileEl.remove();
                 }
                 callRoomId = null;
+                missedMessageIdsInCall.clear();
+                callPeerAudioSettings.clear();
+                closeAllCallVolPopups();
+                updateCallBackBadgeUI();
                 updateCallButtonsUI();
                 if (wasIn && !silent) showStatus('Звонок завершён');
             }
@@ -8211,11 +8536,12 @@ ensureAllRoomMenuListeners()
                     renderCallTile(userId, true, callLocalStream, { muted: callMuted, cam: true });
                     syncCallMyState();
                     updateCallButtonsUI();
+                    detectSwitchableCamera();
                     return;
                 }
                 try {
                     const camStream = await navigator.mediaDevices.getUserMedia({
-                        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+                        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: { ideal: callFacingMode } },
                         audio: false
                     });
                     const vTrack = camStream.getVideoTracks()[0];
@@ -8285,9 +8611,64 @@ ensureAllRoomMenuListeners()
             }
             if (callHangupBtn) callHangupBtn.addEventListener('click', () => leaveCall(false));
             if (callMuteBtn) callMuteBtn.addEventListener('click', () => toggleCallMute());
+            async function flipCallCamera() {
+                if (!callInProgress || !callLocalStream || !callCamOn) return;
+                const nextFacing = callFacingMode === 'user' ? 'environment' : 'user';
+                let newStream = null;
+                try {
+                    newStream = await navigator.mediaDevices.getUserMedia({
+                        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: { exact: nextFacing } },
+                        audio: false
+                    });
+                } catch (_) {
+                    try {
+                        newStream = await navigator.mediaDevices.getUserMedia({
+                            video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: { ideal: nextFacing } },
+                            audio: false
+                        });
+                    } catch (err2) {
+                        showStatus('Не удалось переключить камеру', true);
+                        return;
+                    }
+                }
+                const newTrack = newStream.getVideoTracks()[0];
+                if (!newTrack) return;
+                const oldTracks = callLocalStream.getVideoTracks().slice();
+                oldTracks.forEach(t => {
+                    callLocalStream.removeTrack(t);
+                    try { t.stop(); } catch (_) {}
+                });
+                callLocalStream.addTrack(newTrack);
+                callFacingMode = nextFacing;
+                for (const [, entry] of callPeers.entries()) {
+                    try {
+                        const sender = entry.pc.getSenders().find(s => s.track && s.track.kind === 'video');
+                        if (sender) {
+                            await sender.replaceTrack(newTrack);
+                        } else {
+                            entry.pc.addTrack(newTrack, callLocalStream);
+                        }
+                    } catch (_) {}
+                }
+                const localTile = document.getElementById('call-tile-local');
+                if (localTile) {
+                    const lv = localTile.querySelector('video');
+                    if (lv) {
+                        lv.srcObject = null;
+                        lv.srcObject = callLocalStream;
+                        lv.play().catch(() => {});
+                    }
+                }
+                renderCallTile(userId, true, callLocalStream, { muted: callMuted, cam: true });
+                updateCallButtonsUI();
+            }
             if (callCamBtn) callCamBtn.addEventListener('click', () => toggleCallCamera());
+            if (callFlipCamBtn) callFlipCamBtn.addEventListener('click', () => flipCallCamera());
             if (callMinBtn) callMinBtn.addEventListener('click', () => {
                 callMinimized = true;
+                missedMessageIdsInCall.clear();
+                closeAllCallVolPopups();
+                updateCallBackBadgeUI();
                 if (callOverlay) callOverlay.classList.remove('show');
                 updateCallButtonsUI();
                 if (messagesContainer && !(typeof isAttachmentsOpen !== 'undefined' && isAttachmentsOpen)) {
