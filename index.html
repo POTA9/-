@@ -3211,6 +3211,54 @@ function notifyIncomingAttachment(roomId, fileName, fileSize) {
     }
 }
 
+
+let activeIncomingCallNotification = null;
+let lastNotifiedIncomingCallKey = '';
+
+function notifyIncomingCall(roomId, sessionKey, peerCount) {
+    if (!roomId || !sessionKey) return;
+    if (document.hidden !== true) return;
+    if (lastNotifiedIncomingCallKey === sessionKey) return;
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+    closeIncomingCallNotification();
+    lastNotifiedIncomingCallKey = sessionKey;
+
+    const roomInfo = rooms.get(roomId);
+    const roomTitle = (roomInfo && roomInfo.name) ? roomInfo.name : `Чат ${roomId}`;
+    const body = peerCount > 1 ? `📞 Входящий звонок (${peerCount} уч.)` : '📞 Входящий звонок';
+
+    try {
+        const n = new Notification(roomTitle, {
+            body,
+            tag: `kefir-call-${roomId}`,
+            renotify: true,
+            requireInteraction: true,
+            silent: false
+        });
+        n.onclick = () => {
+            window.focus();
+            if (rooms.has(roomId) && currentRoomId !== roomId) {
+                switchRoom(roomId);
+            }
+            clearTabTitleIndicator();
+            closeIncomingCallNotification();
+        };
+        n.onclose = () => {
+            if (activeIncomingCallNotification === n) activeIncomingCallNotification = null;
+        };
+        activeIncomingCallNotification = n;
+    } catch (_) {}
+}
+
+function closeIncomingCallNotification(resetKey = false) {
+    if (activeIncomingCallNotification) {
+        try { activeIncomingCallNotification.close(); } catch (_) {}
+        activeIncomingCallNotification = null;
+    }
+    if (resetKey) lastNotifiedIncomingCallKey = '';
+}
+
 const activeAlertedMessageKeys = new Set();
 
 function revokeIncomingAlert(msgKey) {
@@ -8036,8 +8084,9 @@ ensureAllRoomMenuListeners()
             const callOutgoingSignalRefs = new Map();
             const callPeers = new Map(); // peerId -> { pc, stream, pendingCandidates, makingOffer }
             let callRemoteParticipants = new Map(); // peerId -> stateObj
-            let callRejectedForKey = '';
+            const dismissedIncomingCalls = new Map(); // roomId -> sessionKey
             let incomingCallTargetRoomId = null;
+            let incomingCallTargetKey = '';
             const bgCallListeners = new Map(); // roomId -> { ref, onValue }
             const bgActiveCallsByRoom = new Map(); // roomId -> Map<peerId, state>
 
@@ -8060,20 +8109,35 @@ ensureAllRoomMenuListeners()
                     }
                 });
             }
+            function buildCallSessionKey(roomId, peersMap) {
+                if (!roomId || !peersMap || peersMap.size === 0) return '';
+                const parts = Array.from(peersMap.entries())
+                    .sort((a, b) => String(a[0]).localeCompare(String(b[0])))
+                    .map(([uid, st]) => `${uid}@${(st && st.joinedAt) ? st.joinedAt : 0}`);
+                return `${roomId}:${parts.join(',')}`;
+            }
             function pickIncomingCallInfo() {
                 if (callInProgress) return null;
                 if (callStateRoomId === currentRoomId && callRemoteParticipants.size > 0) {
-                    return {
-                        roomId: currentRoomId,
-                        peers: Array.from(callRemoteParticipants.keys()).sort()
-                    };
+                    const key = buildCallSessionKey(currentRoomId, callRemoteParticipants);
+                    if (dismissedIncomingCalls.get(currentRoomId) !== key) {
+                        return {
+                            roomId: currentRoomId,
+                            peers: Array.from(callRemoteParticipants.keys()).sort(),
+                            key
+                        };
+                    }
                 }
                 for (const [rid, peersMap] of bgActiveCallsByRoom.entries()) {
-                    if (rid !== currentRoomId && peersMap && peersMap.size > 0) {
-                        return {
-                            roomId: rid,
-                            peers: Array.from(peersMap.keys()).sort()
-                        };
+                    if (rid !== currentRoomId && peersMap && peersMap.size > 0 && rooms.has(rid)) {
+                        const key = buildCallSessionKey(rid, peersMap);
+                        if (dismissedIncomingCalls.get(rid) !== key) {
+                            return {
+                                roomId: rid,
+                                peers: Array.from(peersMap.keys()).sort(),
+                                key
+                            };
+                        }
                     }
                 }
                 return null;
@@ -8092,8 +8156,10 @@ ensureAllRoomMenuListeners()
                         bgActiveCallsByRoom.set(roomId, nextMap);
                     } else {
                         bgActiveCallsByRoom.delete(roomId);
+                        dismissedIncomingCalls.delete(roomId);
                         if (incomingCallTargetRoomId === roomId) {
                             incomingCallTargetRoomId = null;
+                            incomingCallTargetKey = '';
                             if (incomingCallBanner) incomingCallBanner.classList.remove('show');
                             stopIncomingRingtone();
                         }
@@ -8145,7 +8211,13 @@ ensureAllRoomMenuListeners()
             function startIncomingRingtone() {
                 if (ringtoneTimer) return;
                 playRingBurst();
-                ringtoneTimer = setInterval(playRingBurst, 2600);
+                ringtoneTimer = setInterval(() => {
+                    if (callInProgress || !incomingCallTargetRoomId || !incomingCallBanner || !incomingCallBanner.classList.contains('show')) {
+                        stopIncomingRingtone();
+                        return;
+                    }
+                    playRingBurst();
+                }, 2600);
             }
             function stopIncomingRingtone() {
                 if (ringtoneTimer) {
@@ -8287,9 +8359,9 @@ ensureAllRoomMenuListeners()
                     callFlipCamBtn.classList.toggle('show', Boolean(callInProgress && callCamOn && callCanSwitchCamera));
                 }
                 const inc = pickIncomingCallInfo();
-                const sessionKey = inc ? `${inc.roomId}:${inc.peers.join(',')}` : '';
-                if (!callInProgress && inc && callRejectedForKey !== sessionKey) {
+                if (!callInProgress && inc) {
                     incomingCallTargetRoomId = inc.roomId;
+                    incomingCallTargetKey = inc.key;
                     if (incomingCallTitle) {
                         const rInfo = rooms.get(inc.roomId);
                         incomingCallTitle.textContent = (rInfo && rInfo.name) ? `Звонок: ${rInfo.name}` : 'Входящий звонок';
@@ -8302,10 +8374,17 @@ ensureAllRoomMenuListeners()
                     }
                     if (incomingCallBanner) incomingCallBanner.classList.add('show');
                     startIncomingRingtone();
+                    if (typeof notifyIncomingCall === 'function') {
+                        notifyIncomingCall(inc.roomId, inc.key, inc.peers.length);
+                    }
                 } else {
                     incomingCallTargetRoomId = null;
+                    incomingCallTargetKey = '';
                     if (incomingCallBanner) incomingCallBanner.classList.remove('show');
                     stopIncomingRingtone();
+                    if (typeof closeIncomingCallNotification === 'function') {
+                        closeIncomingCallNotification(true);
+                    }
                 }
                 if (typeof updateSidebarCallBadges === 'function') updateSidebarCallBadges();
             }
@@ -8683,7 +8762,7 @@ ensureAllRoomMenuListeners()
                         nextRemote.set(uid, st);
                     });
                     callRemoteParticipants = nextRemote;
-                    if (callRemoteParticipants.size === 0) callRejectedForKey = '';
+                    if (callRemoteParticipants.size === 0) dismissedIncomingCalls.delete(roomId);
 
                     if (callInProgress && callRoomId === roomId) {
                         Array.from(callPeers.keys()).forEach((pid) => {
@@ -8742,8 +8821,11 @@ ensureAllRoomMenuListeners()
                 callMuted = false;
                 callCamOn = false;
                 callSessionStartTs = Date.now();
-                callRejectedForKey = '';
+                dismissedIncomingCalls.delete(callRoomId);
+                incomingCallTargetRoomId = null;
+                incomingCallTargetKey = '';
                 stopIncomingRingtone();
+                if (typeof closeIncomingCallNotification === 'function') closeIncomingCallNotification(true);
                 playCallChime('join');
 
                 const rInfo = rooms.get(callRoomId);
@@ -8876,8 +8958,15 @@ ensureAllRoomMenuListeners()
             });
             function dismissIncomingCallBanner() {
                 stopIncomingRingtone();
-                const inc = pickIncomingCallInfo();
-                callRejectedForKey = inc ? `${inc.roomId}:${inc.peers.join(',')}` : '';
+                if (typeof closeIncomingCallNotification === 'function') closeIncomingCallNotification(true);
+                const inc = (incomingCallTargetRoomId && incomingCallTargetKey)
+                    ? { roomId: incomingCallTargetRoomId, key: incomingCallTargetKey }
+                    : pickIncomingCallInfo();
+                if (inc && inc.roomId && inc.key) {
+                    dismissedIncomingCalls.set(inc.roomId, inc.key);
+                }
+                incomingCallTargetRoomId = null;
+                incomingCallTargetKey = '';
                 if (incomingCallBanner) {
                     incomingCallBanner.classList.remove('show', 'swiping');
                     incomingCallBanner.style.transform = '';
