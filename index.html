@@ -8852,6 +8852,11 @@ ensureAllRoomMenuListeners()
 
             function leaveCall(silent = false) {
                 const wasIn = callInProgress;
+                const leavingRoomId = callRoomId;
+                if (leavingRoomId && callStateRoomId === leavingRoomId && callRemoteParticipants.size > 0) {
+                    const leavingKey = buildCallSessionKey(leavingRoomId, callRemoteParticipants);
+                    if (leavingKey) dismissedIncomingCalls.set(leavingRoomId, leavingKey);
+                }
                 callInProgress = false;
                 callMinimized = false;
                 callCamOn = false;
@@ -8888,6 +8893,7 @@ ensureAllRoomMenuListeners()
                 updateCallBackBadgeUI();
                 stopAllSpeakingAnalysers();
                 stopIncomingRingtone();
+                if (typeof closeIncomingCallNotification === 'function') closeIncomingCallNotification(true);
                 updateCallButtonsUI();
                 if (wasIn && !silent) {
                     playCallChime('leave');
