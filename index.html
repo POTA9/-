@@ -7241,6 +7241,14 @@ del.addEventListener('click', () => {
                             });
                             if (!msg.sync) {
                                 notifyIncomingAttachment(currentRoomId, item.name, item.size);
+                                if (typeof callInProgress !== 'undefined' && callInProgress && !callMinimized && callOverlay && callOverlay.classList.contains('show')) {
+                                    if (typeof missedMessageIdsInCall !== 'undefined') {
+                                        missedMessageIdsInCall.add(`att:${msg.id}`);
+                                    }
+                                    if (typeof updateCallBackBadgeUI === 'function') {
+                                        updateCallBackBadgeUI();
+                                    }
+                                }
                             }
                             if (!isAttachmentsOpen) {
                                 unreadAttachments++;
