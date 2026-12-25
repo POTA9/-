@@ -2301,9 +2301,9 @@ a,
             gap: 6px;
             padding: 8px 14px;
             border-radius: 20px;
-            border: 1px solid rgba(52, 211, 153, 0.35);
-            background: rgba(16, 185, 129, 0.14);
-            color: #6ee7b7;
+            border: 1px solid rgba(139, 126, 255, 0.45);
+            background: rgba(123, 110, 246, 0.2);
+            color: #ede9fe;
             font-size: 0.85rem;
             font-weight: 600;
             cursor: pointer;
@@ -2311,19 +2311,24 @@ a,
             white-space: nowrap;
         }
         .chat-header-call-btn:hover {
-            background: rgba(16, 185, 129, 0.26);
-            border-color: #34d399;
+            background: rgba(123, 110, 246, 0.34);
+            border-color: #8b7eff;
         }
         .chat-header-call-btn.has-call {
-            background: rgba(16, 185, 129, 0.28);
+            background: rgba(16, 185, 129, 0.26);
             border-color: #34d399;
             color: #d1fae5;
             animation: callPulse 1.6s infinite;
         }
         .chat-header-call-btn.in-call {
-            background: rgba(123, 110, 246, 0.28);
-            border-color: #8b7eff;
-            color: #ede9fe;
+            background: rgba(16, 185, 129, 0.24);
+            border-color: #34d399;
+            color: #d1fae5;
+        }
+        .chat-header-call-btn.has-call:hover,
+        .chat-header-call-btn.in-call:hover {
+            background: rgba(16, 185, 129, 0.36);
+            border-color: #6ee7b7;
         }
         @keyframes callPulse {
             0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.45); }
@@ -2386,8 +2391,13 @@ a,
             align-items: center;
             justify-content: space-between;
             gap: 12px;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: none;
         }
         .incoming-call-banner.show { display: flex; }
+        .incoming-call-banner.swiping { transition: none !important; }
         .incoming-call-info { min-width: 0; flex: 1; }
         .incoming-call-title {
             font-size: 0.92rem;
@@ -2418,6 +2428,10 @@ a,
         .call-circle-btn:active { transform: scale(0.94); }
         .call-circle-btn.accept { background: #10b981; }
         .call-circle-btn.reject { background: #ef4444; }
+        .call-circle-btn.reject i,
+        .call-ctrl-btn.hangup i {
+            transform: rotate(135deg);
+        }
         .call-overlay {
             display: none;
             position: fixed;
@@ -2467,26 +2481,35 @@ a,
         .call-grid {
             flex: 1;
             min-height: 0;
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
             align-content: center;
+            gap: 24px;
             overflow-y: auto;
-            padding: 4px;
+            padding: 12px 12px 96px;
         }
         .call-tile {
             position: relative;
-            background: rgba(24, 26, 46, 0.92);
-            border: 1px solid rgba(123, 110, 246, 0.25);
+            background: transparent;
+            border: none;
             border-radius: 20px;
-            overflow: hidden;
-            min-height: 180px;
-            aspect-ratio: 4 / 3;
+            overflow: visible;
             display: flex;
             align-items: center;
             justify-content: center;
             flex-direction: column;
             gap: 10px;
+            flex: 0 0 auto;
+        }
+        .call-tile.has-video {
+            width: min(100%, 420px);
+            aspect-ratio: 4 / 3;
+            background: #090a12;
+            border: 1px solid rgba(123, 110, 246, 0.35);
+            overflow: hidden;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
         }
         .call-tile video {
             position: absolute;
@@ -2498,37 +2521,66 @@ a,
             background: #090a12;
         }
         .call-tile.has-video video { display: block; }
+        .call-tile.is-local {
+            position: fixed;
+            right: 16px;
+            bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+            z-index: 10045;
+            gap: 6px;
+        }
+        .call-tile.is-local .call-avatar {
+            width: 48px;
+            height: 48px;
+            border: 2px solid rgba(255, 255, 255, 0.25);
+        }
+        .call-tile.is-local.has-video {
+            width: 112px;
+            height: 150px;
+            aspect-ratio: auto;
+            border-radius: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.28);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+        }
         .call-tile.is-local video { transform: scaleX(-1); }
         .call-avatar {
-            width: 68px;
-            height: 68px;
+            width: 82px;
+            height: 82px;
             border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.5rem;
-            font-weight: 700;
-            color: #fff;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+            box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4);
+            border: 2px solid rgba(255, 255, 255, 0.16);
         }
         .call-tile.has-video .call-avatar { display: none; }
-        .call-tile-label {
-            position: absolute;
-            left: 10px;
-            bottom: 10px;
+        .call-tile-mic {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            padding: 4px 10px;
-            border-radius: 12px;
-            background: rgba(0, 0, 0, 0.55);
-            color: #fff;
+            justify-content: center;
+            background: rgba(16, 185, 129, 0.2);
+            border: 1px solid rgba(52, 211, 153, 0.45);
+            color: #6ee7b7;
             font-size: 0.78rem;
-            font-weight: 600;
-            backdrop-filter: blur(6px);
             z-index: 2;
         }
-        .call-tile-muted { color: #f87171; }
+        .call-tile-mic.muted {
+            background: rgba(239, 68, 68, 0.25);
+            border-color: rgba(248, 113, 113, 0.55);
+            color: #fca5a5;
+        }
+        .call-tile.has-video .call-tile-mic {
+            position: absolute;
+            right: 8px;
+            bottom: 8px;
+            background: rgba(0, 0, 0, 0.58);
+            backdrop-filter: blur(6px);
+            border-color: rgba(255, 255, 255, 0.18);
+        }
+        .call-tile.has-video .call-tile-mic.muted {
+            background: rgba(239, 68, 68, 0.78);
+            border-color: rgba(255, 255, 255, 0.25);
+            color: #fff;
+        }
         .call-controls {
             display: flex;
             align-items: center;
@@ -2768,11 +2820,11 @@ a,
     <div class="incoming-call-banner" id="incomingCallBanner">
         <div class="incoming-call-info">
             <div class="incoming-call-title" id="incomingCallTitle">Входящий звонок</div>
-            <div class="incoming-call-sub" id="incomingCallSub">P2P аудио / видео • E2EE</div>
+            <div class="incoming-call-sub" id="incomingCallSub">P2P аудио / видео</div>
         </div>
         <div class="incoming-call-btns">
             <button class="call-circle-btn accept" id="acceptCallBtn" type="button" title="Принять звонок"><i class="fas fa-phone"></i></button>
-            <button class="call-circle-btn reject" id="rejectCallBtn" type="button" title="Отклонить"><i class="fas fa-phone-slash"></i></button>
+            <button class="call-circle-btn reject" id="rejectCallBtn" type="button" title="Отклонить"><i class="fas fa-phone"></i></button>
         </div>
     </div>
     <div class="call-overlay" id="callOverlay">
@@ -2789,7 +2841,7 @@ a,
         <div class="call-controls">
             <button class="call-ctrl-btn" id="callMuteBtn" type="button" title="Микрофон"><i class="fas fa-microphone"></i></button>
             <button class="call-ctrl-btn" id="callCamBtn" type="button" title="Камера"><i class="fas fa-video-slash"></i></button>
-            <button class="call-ctrl-btn hangup" id="callHangupBtn" type="button" title="Завершить звонок"><i class="fas fa-phone-slash"></i></button>
+            <button class="call-ctrl-btn hangup" id="callHangupBtn" type="button" title="Завершить звонок"><i class="fas fa-phone"></i></button>
         </div>
     </div>
     <div class="msg-ctx-backdrop" id="msgCtxBackdrop"></div>
@@ -7710,7 +7762,23 @@ ensureAllRoomMenuListeners()
                     else callBtnLabel.textContent = 'Звонок';
                 }
                 if (callMiniBar) {
-                    callMiniBar.classList.toggle('show', callInProgress && callMinimized);
+                    const wasMiniShown = callMiniBar.classList.contains('show');
+                    const showMini = Boolean(callInProgress && callMinimized);
+                    const mc = messagesContainer;
+                    const nearBottom = mc ? (mc.scrollHeight - mc.scrollTop - mc.clientHeight < 160) : false;
+                    const prevScrollTop = mc ? mc.scrollTop : 0;
+                    const prevHeight = mc ? mc.clientHeight : 0;
+                    callMiniBar.classList.toggle('show', showMini);
+                    if (mc && showMini !== wasMiniShown) {
+                        requestAnimationFrame(() => {
+                            if (nearBottom) {
+                                mc.scrollTop = mc.scrollHeight;
+                            } else {
+                                const delta = prevHeight - mc.clientHeight;
+                                if (delta !== 0) mc.scrollTop = Math.max(0, prevScrollTop + delta);
+                            }
+                        });
+                    }
                 }
                 if (callMiniText) {
                     callMiniText.textContent = `В звонке • ${totalInCall} уч. (нажмите, чтобы открыть)`;
@@ -7718,7 +7786,7 @@ ensureAllRoomMenuListeners()
                 if (callStatusText) {
                     if (!callInProgress) callStatusText.textContent = 'Не в звонке';
                     else if (remoteCount === 0) callStatusText.textContent = 'Ожидание собеседника...';
-                    else callStatusText.textContent = `В звонке: ${totalInCall} • E2EE`;
+                    else callStatusText.textContent = `В звонке: ${totalInCall}`;
                 }
                 if (callMuteBtn) {
                     callMuteBtn.classList.toggle('off', callMuted);
@@ -7737,7 +7805,7 @@ ensureAllRoomMenuListeners()
                     if (incomingCallSub) {
                         incomingCallSub.textContent = remoteCount > 1
                             ? `В звонке ${remoteCount} уч. • P2P аудио / видео`
-                            : 'P2P аудио / видео • E2EE';
+                            : 'P2P аудио / видео';
                     }
                     if (incomingCallBanner) incomingCallBanner.classList.add('show');
                 } else if (incomingCallBanner) {
@@ -7746,8 +7814,9 @@ ensureAllRoomMenuListeners()
             }
 
             function renderCallTile(peerId, isLocal, stream, meta) {
-                if (!callGrid) return;
+                if (!callOverlay || !callGrid) return;
                 const safeId = `call-tile-${isLocal ? 'local' : peerId}`;
+                const host = isLocal ? callOverlay : callGrid;
                 let tile = document.getElementById(safeId);
                 if (!tile) {
                     tile = document.createElement('div');
@@ -7763,14 +7832,15 @@ ensureAllRoomMenuListeners()
                     const av = document.createElement('div');
                     av.className = 'call-avatar';
                     av.style.background = isLocal ? 'var(--accent)' : getUserColor(peerId);
-                    av.textContent = isLocal ? 'ВЫ' : String(peerId || '?').slice(0, 2).toUpperCase();
                     tile.appendChild(av);
 
-                    const lbl = document.createElement('div');
-                    lbl.className = 'call-tile-label';
-                    tile.appendChild(lbl);
+                    const mic = document.createElement('div');
+                    mic.className = 'call-tile-mic';
+                    tile.appendChild(mic);
 
-                    callGrid.appendChild(tile);
+                    host.appendChild(tile);
+                } else if (tile.parentElement !== host) {
+                    host.appendChild(tile);
                 }
                 const vid = tile.querySelector('video');
                 if (vid && stream && vid.srcObject !== stream) {
@@ -7782,11 +7852,13 @@ ensureAllRoomMenuListeners()
                     (isLocal ? callCamOn : (!meta || meta.cam !== false))
                 );
                 tile.classList.toggle('has-video', hasLiveVideo);
-                const lbl = tile.querySelector('.call-tile-label');
-                if (lbl) {
+                const mic = tile.querySelector('.call-tile-mic');
+                if (mic) {
                     const isMuted = isLocal ? callMuted : Boolean(meta && meta.muted);
-                    const nameText = isLocal ? 'Вы' : `Участник ${String(peerId || '').slice(0, 4)}`;
-                    lbl.innerHTML = `${nameText}${isMuted ? ' <i class="fas fa-microphone-slash call-tile-muted"></i>' : ''}`;
+                    mic.classList.toggle('muted', isMuted);
+                    mic.innerHTML = isMuted
+                        ? '<i class="fas fa-microphone-slash"></i>'
+                        : '<i class="fas fa-microphone"></i>';
                 }
             }
 
@@ -8102,6 +8174,12 @@ ensureAllRoomMenuListeners()
                 }
                 if (callOverlay) callOverlay.classList.remove('show');
                 if (callGrid) callGrid.innerHTML = '';
+                const localTileEl = document.getElementById('call-tile-local');
+                if (localTileEl) {
+                    const lv = localTileEl.querySelector('video');
+                    if (lv) lv.srcObject = null;
+                    localTileEl.remove();
+                }
                 callRoomId = null;
                 updateCallButtonsUI();
                 if (wasIn && !silent) showStatus('Звонок завершён');
@@ -8160,10 +8238,51 @@ ensureAllRoomMenuListeners()
 
             if (callBtn) callBtn.addEventListener('click', () => joinCall());
             if (acceptCallBtn) acceptCallBtn.addEventListener('click', () => joinCall());
-            if (rejectCallBtn) rejectCallBtn.addEventListener('click', () => {
+            function dismissIncomingCallBanner() {
                 callRejectedForKey = `${callStateRoomId || ''}:${Array.from(callRemoteParticipants.keys()).sort().join(',')}`;
-                if (incomingCallBanner) incomingCallBanner.classList.remove('show');
-            });
+                if (incomingCallBanner) {
+                    incomingCallBanner.classList.remove('show', 'swiping');
+                    incomingCallBanner.style.transform = '';
+                    incomingCallBanner.style.opacity = '';
+                }
+            }
+            if (rejectCallBtn) rejectCallBtn.addEventListener('click', dismissIncomingCallBanner);
+            if (incomingCallBanner) {
+                let icStartX = 0, icStartY = 0, icDragging = false;
+                incomingCallBanner.addEventListener('pointerdown', (e) => {
+                    if (e.target.closest('button')) return;
+                    icStartX = e.clientX;
+                    icStartY = e.clientY;
+                    icDragging = true;
+                    incomingCallBanner.classList.add('swiping');
+                    try { incomingCallBanner.setPointerCapture(e.pointerId); } catch (_) {}
+                });
+                incomingCallBanner.addEventListener('pointermove', (e) => {
+                    if (!icDragging) return;
+                    const dx = e.clientX - icStartX;
+                    const dy = e.clientY - icStartY;
+                    const moveX = dx;
+                    const moveY = Math.min(0, dy);
+                    incomingCallBanner.style.transform = `translate(calc(-50% + ${moveX}px), ${moveY}px)`;
+                    const dist = Math.max(Math.abs(moveX), Math.abs(moveY) * 1.4);
+                    incomingCallBanner.style.opacity = String(Math.max(0.25, 1 - dist / 160));
+                });
+                const endIcDrag = (e) => {
+                    if (!icDragging) return;
+                    icDragging = false;
+                    incomingCallBanner.classList.remove('swiping');
+                    const dx = e.clientX - icStartX;
+                    const dy = e.clientY - icStartY;
+                    if (Math.abs(dx) > 65 || dy < -35) {
+                        dismissIncomingCallBanner();
+                    } else {
+                        incomingCallBanner.style.transform = '';
+                        incomingCallBanner.style.opacity = '';
+                    }
+                };
+                incomingCallBanner.addEventListener('pointerup', endIcDrag);
+                incomingCallBanner.addEventListener('pointercancel', endIcDrag);
+            }
             if (callHangupBtn) callHangupBtn.addEventListener('click', () => leaveCall(false));
             if (callMuteBtn) callMuteBtn.addEventListener('click', () => toggleCallMute());
             if (callCamBtn) callCamBtn.addEventListener('click', () => toggleCallCamera());
@@ -8171,6 +8290,16 @@ ensureAllRoomMenuListeners()
                 callMinimized = true;
                 if (callOverlay) callOverlay.classList.remove('show');
                 updateCallButtonsUI();
+                if (messagesContainer && !(typeof isAttachmentsOpen !== 'undefined' && isAttachmentsOpen)) {
+                    requestAnimationFrame(() => {
+                        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                    });
+                    setTimeout(() => {
+                        if (messagesContainer && !(typeof isAttachmentsOpen !== 'undefined' && isAttachmentsOpen)) {
+                            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                        }
+                    }, 120);
+                }
             });
             if (callMiniBar) callMiniBar.addEventListener('click', (e) => {
                 if (e.target.closest('#callMiniEndBtn')) return;
