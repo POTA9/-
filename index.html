@@ -2573,6 +2573,20 @@ a,
             box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
         }
         .call-tile.is-local video { transform: scaleX(-1); }
+        .call-tile.speaking .call-avatar {
+            border-color: #34d399;
+            box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.9), 0 0 22px rgba(52, 211, 153, 0.52);
+        }
+        .call-tile.has-video.speaking {
+            border-color: #34d399;
+            box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.85), 0 0 20px rgba(52, 211, 153, 0.45);
+        }
+        .call-tile.speaking .call-tile-mic:not(.muted) {
+            background: rgba(16, 185, 129, 0.42);
+            border-color: #34d399;
+            color: #ecfdf5;
+        }
+
         .call-tile.is-local.rear-cam video { transform: none; }
         .call-ctrl-btn.flip-cam { display: none; }
         .call-ctrl-btn.flip-cam.show { display: inline-flex; }
@@ -6993,10 +7007,14 @@ del.addEventListener('click', () => {
                     outRef.onDisconnect().remove().catch(() => {});
                     p2pOutgoingSignalRefs.set(toId, outRef);
                 }
-                outRef.push({
-                    ...payload,
-                    ts: Date.now()
-                }).catch(() => {});
+                const wrapped = { ...payload, ts: Date.now() };
+                if (cryptoKey) {
+                    encryptMessage(JSON.stringify(wrapped), cryptoKey)
+                        .then(enc => outRef.push({ enc, ts: wrapped.ts }))
+                        .catch(() => {});
+                } else {
+                    outRef.push(wrapped).catch(() => {});
+                }
             }
             function cleanupStaleRtcSignals(roomId, onlineIdSet) {
                 if (!roomId) return;
@@ -7281,10 +7299,21 @@ del.addEventListener('click', () => {
                     const fromRef = fromSnap.ref;
                     p2pSignalChildRefs.set(fromId, fromRef);
                     fromRef.on('child_added', async (msgSnap) => {
-                        const msg = msgSnap.val();
-                        if (!msg) { msgSnap.ref.remove().catch(() => {}); return; }
-                        if (msg.ts && Date.now() - msg.ts > 60000) { msgSnap.ref.remove().catch(() => {}); return; }
+                        const raw = msgSnap.val();
+                        if (!raw) { msgSnap.ref.remove().catch(() => {}); return; }
+                        if (raw.ts && Date.now() - raw.ts > 60000) { msgSnap.ref.remove().catch(() => {}); return; }
                         msgSnap.ref.remove().catch(() => {});
+                        let msg = raw;
+                        if (raw.enc && cryptoKey) {
+                            try {
+                                msg = JSON.parse(await decryptMessage(raw.enc, cryptoKey));
+                            } catch (_) {
+                                return;
+                            }
+                        } else if (raw.enc && !cryptoKey) {
+                            return;
+                        }
+                        if (!msg) return;
                         const entry = ensureP2PPeer(roomId, fromId);
                         if (!entry || entry.pc.signalingState === 'closed') return;
                         try {
@@ -8034,6 +8063,78 @@ ensureAllRoomMenuListeners()
                     ringtoneTimer = null;
                 }
             }
+
+            const callAnalysers = new Map(); // key ('local' | peerId) -> { source, analyser, data, streamId }
+            let callSpeakingTimer = null;
+            function attachSpeakingAnalyser(key, stream) {
+                if (!stream || !stream.getAudioTracks().length) return;
+                const prev = callAnalysers.get(key);
+                if (prev && prev.streamId === stream.id) return;
+                detachSpeakingAnalyser(key);
+                const ctx = getCallAudioCtx();
+                if (!ctx) return;
+                try {
+                    const source = ctx.createMediaStreamSource(stream);
+                    const analyser = ctx.createAnalyser();
+                    analyser.fftSize = 256;
+                    analyser.smoothingTimeConstant = 0.5;
+                    source.connect(analyser);
+                    callAnalysers.set(key, {
+                        source,
+                        analyser,
+                        data: new Uint8Array(analyser.frequencyBinCount),
+                        streamId: stream.id
+                    });
+                    if (!callSpeakingTimer && callInProgress) {
+                        callSpeakingTimer = setInterval(pollSpeakingLevels, 110);
+                    }
+                } catch (_) {}
+            }
+            function detachSpeakingAnalyser(key) {
+                const prev = callAnalysers.get(key);
+                if (!prev) return;
+                try { prev.source.disconnect(); } catch (_) {}
+                try { prev.analyser.disconnect(); } catch (_) {}
+                callAnalysers.delete(key);
+            }
+            function stopAllSpeakingAnalysers() {
+                if (callSpeakingTimer) {
+                    clearInterval(callSpeakingTimer);
+                    callSpeakingTimer = null;
+                }
+                Array.from(callAnalysers.keys()).forEach(detachSpeakingAnalyser);
+            }
+            function pollSpeakingLevels() {
+                if (!callInProgress) {
+                    stopAllSpeakingAnalysers();
+                    return;
+                }
+                callAnalysers.forEach((info, key) => {
+                    const tile = document.getElementById(`call-tile-${key}`);
+                    if (!tile) return;
+                    const isLocal = key === 'local';
+                    if (isLocal && callMuted) {
+                        tile.classList.remove('speaking');
+                        return;
+                    }
+                    if (!isLocal) {
+                        const meta = callRemoteParticipants.get(key);
+                        const localSt = callPeerAudioSettings.get(key);
+                        if ((meta && meta.muted) || (localSt && (localSt.muted || localSt.volume === 0))) {
+                            tile.classList.remove('speaking');
+                            return;
+                        }
+                    }
+                    try {
+                        info.analyser.getByteFrequencyData(info.data);
+                        let sum = 0;
+                        for (let i = 0; i < info.data.length; i++) sum += info.data[i];
+                        const avg = sum / info.data.length;
+                        tile.classList.toggle('speaking', avg > 14);
+                    } catch (_) {}
+                });
+            }
+
             function playCallChime(kind) {
                 if (kind === 'join') {
                     playTone(440, 0.00, 0.14, 0.06, 'sine');
@@ -8225,6 +8326,9 @@ ensureAllRoomMenuListeners()
                     vid.srcObject = stream;
                     vid.play().catch(() => {});
                 }
+                if (stream && stream.getAudioTracks().length) {
+                    attachSpeakingAnalyser(isLocal ? 'local' : peerId, stream);
+                }
                 const hasLiveVideo = Boolean(
                     stream && stream.getVideoTracks().some(t => t.readyState === 'live' && t.enabled) &&
                     (isLocal ? callCamOn : (!meta || meta.cam !== false))
@@ -8277,6 +8381,7 @@ ensureAllRoomMenuListeners()
                 }
             }
             function removeCallTile(peerId) {
+                detachSpeakingAnalyser(peerId);
                 const el = document.getElementById(`call-tile-${peerId}`);
                 if (el) {
                     const v = el.querySelector('video');
@@ -8603,6 +8708,7 @@ ensureAllRoomMenuListeners()
                 callPeerAudioSettings.clear();
                 closeAllCallVolPopups();
                 updateCallBackBadgeUI();
+                stopAllSpeakingAnalysers();
                 stopIncomingRingtone();
                 updateCallButtonsUI();
                 if (wasIn && !silent) {
