@@ -2158,21 +2158,6 @@ html, body {
             animation: callPulse 1.6s infinite;
             margin-right: 4px;
         }
-        .att-card.unseen {
-            border-color: rgba(123, 110, 246, 0.72);
-            background: rgba(123, 110, 246, 0.08);
-        }
-        .att-unseen-dot {
-            display: inline-block;
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background: #7b6ef6;
-            margin-right: 6px;
-            vertical-align: middle;
-            box-shadow: 0 0 8px rgba(123, 110, 246, 0.8);
-            flex-shrink: 0;
-        }
 
         .att-card.pinned {
             border-color: rgba(245, 158, 11, 0.55);
@@ -6791,9 +6776,6 @@ function setupGlobalPresence() {
                         });
                     }
                 } else {
-                    if (currentRoomId) {
-                        getRoomFiles(currentRoomId).forEach(f => { if (f && f.unseen) f.unseen = false; });
-                    }
                     const hadMissed = missedMessageIdsInAttachments.size > 0;
                     missedMessageIdsInAttachments.clear();
                     updateAttBackBadgeUI();
@@ -6863,7 +6845,7 @@ function performDeleteAttachment(item) {
                 for (let i = 0; i < sortedItems.length; i++) {
                     const it = sortedItems[i];
                     const card = document.createElement('div');
-                    card.className = `att-card ${it.dir === 'in' ? 'incoming' : 'outgoing'}${it.pinned ? ' pinned' : ''}${it.status === 'remote' ? ' remote' : ''}${it.unseen ? ' unseen' : ''}`;
+                    card.className = `att-card ${it.dir === 'in' ? 'incoming' : 'outgoing'}${it.pinned ? ' pinned' : ''}${it.status === 'remote' ? ' remote' : ''}`;
                     card.dataset.fileId = it.id;
                     if (it.url && it.mime && it.mime.startsWith('image/')) {
                         const img = document.createElement('img');
@@ -6902,17 +6884,7 @@ function performDeleteAttachment(item) {
                     }
                     const nameEl = document.createElement('div');
                     nameEl.className = 'att-name';
-                    if (it.unseen) {
-                        const uDot = document.createElement('span');
-                        uDot.className = 'att-unseen-dot';
-                        uDot.title = 'Новое непросмотренное вложение';
-                        nameEl.appendChild(uDot);
-                        const txtSpan = document.createElement('span');
-                        txtSpan.textContent = it.name;
-                        nameEl.appendChild(txtSpan);
-                    } else {
-                        nameEl.textContent = it.name;
-                    }
+                    nameEl.textContent = it.name;
                     const subEl = document.createElement('div');
                     subEl.className = 'att-sub';
                     subEl.textContent = formatAttSub(it);
@@ -7174,11 +7146,9 @@ del.addEventListener('click', () => {
                                     enc: Boolean(cryptoKey),
                                     sha256: meta.sha256 || null,
                                     verified: undefined,
-                                    cached: false,
-                                    unseen: !isAttachmentsOpen
+                                    cached: false
                                 });
                                 added = true;
-                                if (!isAttachmentsOpen) unreadAttachments++;
                             }
                             if (added) {
                                 if (isAttachmentsOpen) renderAttachmentsList();
@@ -7210,7 +7180,6 @@ del.addEventListener('click', () => {
                             item.progress = 0;
                             item.enc = Boolean(msg.enc);
                             item.sha256 = msg.sha256 || item.sha256 || null;
-                            if (!isAttachmentsOpen) item.unseen = true;
                             if (!existingItem) getRoomFiles(currentRoomId).push(item);
                             p2pIncomingBuffers.set(msg.id, {
                                 meta: msg, chunks: [], received: 0, item, roomId: currentRoomId,
@@ -8119,10 +8088,15 @@ ensureAllRoomMenuListeners()
                         if (!uid || uid === userId || !st) return;
                         nextMap.set(uid, st);
                     });
-                    if (nextMap.size > 0) {
+                    if (nextMap.size > 0 && rooms.has(roomId)) {
                         bgActiveCallsByRoom.set(roomId, nextMap);
                     } else {
                         bgActiveCallsByRoom.delete(roomId);
+                        if (incomingCallTargetRoomId === roomId) {
+                            incomingCallTargetRoomId = null;
+                            if (incomingCallBanner) incomingCallBanner.classList.remove('show');
+                            stopIncomingRingtone();
+                        }
                     }
                     updateSidebarCallBadges();
                     updateCallButtonsUI();
@@ -8168,15 +8142,22 @@ ensureAllRoomMenuListeners()
                 playTone(659.25, 0.65, 0.28, 0.05, 'sine');
                 playTone(783.99, 0.80, 0.40, 0.06, 'sine');
             }
+            let ringtoneStopTimer = null;
             function startIncomingRingtone() {
                 if (ringtoneTimer) return;
                 playRingBurst();
                 ringtoneTimer = setInterval(playRingBurst, 2600);
+                if (ringtoneStopTimer) clearTimeout(ringtoneStopTimer);
+                ringtoneStopTimer = setTimeout(stopIncomingRingtone, 25000);
             }
             function stopIncomingRingtone() {
                 if (ringtoneTimer) {
                     clearInterval(ringtoneTimer);
                     ringtoneTimer = null;
+                }
+                if (ringtoneStopTimer) {
+                    clearTimeout(ringtoneStopTimer);
+                    ringtoneStopTimer = null;
                 }
             }
 
@@ -8736,6 +8717,7 @@ ensureAllRoomMenuListeners()
                 }
                 callStateRoomId = null;
                 callRemoteParticipants = new Map();
+                stopIncomingRingtone();
                 updateCallButtonsUI();
             }
 
