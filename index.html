@@ -8142,22 +8142,15 @@ ensureAllRoomMenuListeners()
                 playTone(659.25, 0.65, 0.28, 0.05, 'sine');
                 playTone(783.99, 0.80, 0.40, 0.06, 'sine');
             }
-            let ringtoneStopTimer = null;
             function startIncomingRingtone() {
                 if (ringtoneTimer) return;
                 playRingBurst();
                 ringtoneTimer = setInterval(playRingBurst, 2600);
-                if (ringtoneStopTimer) clearTimeout(ringtoneStopTimer);
-                ringtoneStopTimer = setTimeout(stopIncomingRingtone, 25000);
             }
             function stopIncomingRingtone() {
                 if (ringtoneTimer) {
                     clearInterval(ringtoneTimer);
                     ringtoneTimer = null;
-                }
-                if (ringtoneStopTimer) {
-                    clearTimeout(ringtoneStopTimer);
-                    ringtoneStopTimer = null;
                 }
             }
 
