@@ -8658,6 +8658,7 @@ ensureAllRoomMenuListeners()
                     renderCallTile(userId, true, callLocalStream, { muted: callMuted, cam: true });
                     syncCallMyState();
                     updateCallButtonsUI();
+                    detectSwitchableCamera();
                 } catch (_) {
                     showStatus('Нет доступа к камере', true);
                 }
