@@ -4370,9 +4370,12 @@ latestSeenTsByRoom.delete(roomId);
                 // Remove from UI
                 const roomEl = document.querySelector(`.room-item[data-room-id="${roomId}"]`);
                 if (roomEl) roomEl.remove();
+                if (typeof detachBgCallListener === 'function') detachBgCallListener(roomId);
                 
                 // If current room was deleted, switch to another room or show empty state
                 if (currentRoomId === roomId) {
+                    if (typeof leaveCall === 'function') leaveCall(true);
+                    if (typeof detachCallStateListener === 'function') detachCallStateListener();
                     clearP2PCacheForRoom(roomId);
                     detachPinnedListener();
                     teardownP2PRoom();
@@ -4380,8 +4383,11 @@ latestSeenTsByRoom.delete(roomId);
                     cryptoKey = null;
                     chatHeader.style.display = 'none';
                     inputArea.style.display = 'none';
-                    emptyState.style.display = 'flex';
-                    messagesContainer.innerHTML = '<div class="empty-state" id="emptyState"><i class="fas fa-comments"></i><h3>Выберите чат или создайте новый</h3><p>Все сообщения защищены сквозным шифрованием</p></div>';
+                    messagesContainer.innerHTML = '';
+                    if (emptyState) {
+                        emptyState.style.display = 'flex';
+                        messagesContainer.appendChild(emptyState);
+                    }
                     
                     // Clean up Firebase listeners
                     detachCurrentMessagesListener();
@@ -8191,6 +8197,24 @@ ensureAllRoomMenuListeners()
                 ref.on('value', onValue);
                 bgCallListeners.set(roomId, { ref, onValue });
             }
+            function detachBgCallListener(roomId) {
+                const entry = bgCallListeners.get(roomId);
+                if (entry) {
+                    try { entry.ref.off('value', entry.onValue); } catch (_) {}
+                    bgCallListeners.delete(roomId);
+                }
+                bgActiveCallsByRoom.delete(roomId);
+                dismissedIncomingCalls.delete(roomId);
+                if (incomingCallTargetRoomId === roomId) {
+                    incomingCallTargetRoomId = null;
+                    incomingCallTargetKey = '';
+                    if (incomingCallBanner) incomingCallBanner.classList.remove('show');
+                    stopIncomingRingtone();
+                    if (typeof closeIncomingCallNotification === 'function') closeIncomingCallNotification(true);
+                }
+                updateSidebarCallBadges();
+                updateCallButtonsUI();
+            }
             let callAudioCtx = null;
             let ringtoneTimer = null;
             function getCallAudioCtx() {
@@ -8895,6 +8919,9 @@ ensureAllRoomMenuListeners()
                 callFacingMode = 'user';
                 callCanSwitchCamera = false;
                 Array.from(callPeers.keys()).forEach(closeCallPeer);
+                callSignalChildRefs.forEach((chRef) => { try { chRef.off(); } catch (_) {} });
+                callSignalChildRefs.clear();
+                callOutgoingSignalRefs.clear();
                 if (callSignalRef) {
                     try { callSignalRef.off(); } catch (_) {}
                     try { callSignalRef.remove().catch(() => {}); } catch (_) {}
