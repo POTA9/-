@@ -8077,6 +8077,7 @@ ensureAllRoomMenuListeners()
             let callLocalStream = null;
             let callSessionStartTs = 0;
             let callStateListenerRef = null;
+            let callStateListenerCb = null;
             let callStateRoomId = null;
             let callMyStateRef = null;
             let callSignalRef = null;
@@ -8753,7 +8754,7 @@ ensureAllRoomMenuListeners()
                 if (!roomId) return;
                 callStateRoomId = roomId;
                 callStateListenerRef = db.ref(`rooms/${roomId}/callState`);
-                callStateListenerRef.on('value', (snap) => {
+                callStateListenerCb = (snap) => {
                     if (currentRoomId !== roomId) return;
                     const val = snap.val() || {};
                     const nextRemote = new Map();
@@ -8762,6 +8763,11 @@ ensureAllRoomMenuListeners()
                         nextRemote.set(uid, st);
                     });
                     callRemoteParticipants = nextRemote;
+                    if (nextRemote.size > 0 && rooms.has(roomId)) {
+                        bgActiveCallsByRoom.set(roomId, new Map(nextRemote));
+                    } else {
+                        bgActiveCallsByRoom.delete(roomId);
+                    }
                     if (callRemoteParticipants.size === 0) dismissedIncomingCalls.delete(roomId);
 
                     if (callInProgress && callRoomId === roomId) {
@@ -8779,13 +8785,18 @@ ensureAllRoomMenuListeners()
                         });
                     }
                     updateCallButtonsUI();
-                });
+                };
+                callStateListenerRef.on('value', callStateListenerCb);
             }
 
             function detachCallStateListener() {
                 if (callStateListenerRef) {
-                    try { callStateListenerRef.off(); } catch (_) {}
+                    try {
+                        if (callStateListenerCb) callStateListenerRef.off('value', callStateListenerCb);
+                        else callStateListenerRef.off('value');
+                    } catch (_) {}
                     callStateListenerRef = null;
+                    callStateListenerCb = null;
                 }
                 callStateRoomId = null;
                 callRemoteParticipants = new Map();
