@@ -560,6 +560,8 @@ html, body {
             align-items: center;
             justify-content: flex-end;
             gap: 4px;
+            white-space: nowrap;
+            flex-wrap: nowrap;
         }
 
         /* Стили для индикатора пользователя */
@@ -863,6 +865,8 @@ html, body {
             .app {
                 width: 100%;
                 height: 100vh;
+                height: 100dvh;
+                max-height: 100dvh;
                 border-radius: 0;
             }
         }
@@ -1262,15 +1266,17 @@ html, body {
     position: relative;
     font-size: 1rem;
     max-width: 100%; /* Важно! */
-    width: 100%;
+    width: fit-content;
+    min-width: 148px;
     box-sizing: border-box;
 }
 
 /* Для мобильных */
 @media (max-width: 768px) {
     .message {
-        max-width: 80%;
-        width: 80%;
+        max-width: 100%;
+        width: fit-content;
+        min-width: 140px;
     }
 }
 @keyframes slideDown {
@@ -1571,13 +1577,111 @@ html, body {
             min-width: 0;
             flex: 1;
         }
+        .pinned-bar-wrap {
+            position: relative;
+            z-index: 20;
+            flex-shrink: 0;
+        }
         .pinned-bar-accent {
             width: 3px;
             height: 30px;
-            border-radius: 3px;
-            background: #3b82f6;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 2px;
             flex-shrink: 0;
         }
+        .pinned-bar-seg {
+            width: 3px;
+            flex: 1;
+            min-height: 4px;
+            border-radius: 3px;
+            background: rgba(96, 165, 250, 0.28);
+            transition: background 0.15s ease;
+        }
+        .pinned-bar-seg.active {
+            background: #3b82f6;
+        }
+        .pinned-bar-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            flex-shrink: 0;
+        }
+        .pinned-list-btn {
+            display: none;
+            align-items: center;
+            gap: 4px;
+            height: 28px;
+            padding: 0 8px;
+            border-radius: 14px;
+            border: none;
+            background: rgba(59, 130, 246, 0.14);
+            color: #60a5fa;
+            font-size: 0.72rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+        .pinned-list-btn.show { display: inline-flex; }
+        .pinned-list-btn:hover { background: rgba(59, 130, 246, 0.26); }
+        .pinned-dropdown {
+            display: none;
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            max-height: 240px;
+            overflow-y: auto;
+            background: rgba(20, 22, 38, 0.98);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(96, 165, 250, 0.25);
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+            padding: 6px;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .pinned-dropdown.show { display: flex; }
+        .pinned-dd-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.14s ease;
+        }
+        .pinned-dd-item:hover { background: rgba(59, 130, 246, 0.12); }
+        .pinned-dd-item.active { background: rgba(59, 130, 246, 0.18); }
+        .pinned-dd-text {
+            flex: 1;
+            min-width: 0;
+            font-size: 0.84rem;
+            color: var(--text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .pinned-dd-idx {
+            font-size: 0.72rem;
+            color: #60a5fa;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+        .pinned-dd-unpin {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .pinned-dd-unpin:hover { background: rgba(255,255,255,0.1); color: #ef4444; }
         .pinned-bar-body { min-width: 0; flex: 1; }
         .pinned-bar-title {
             font-size: 0.74rem;
@@ -1942,11 +2046,60 @@ html, body {
             text-overflow: ellipsis;
             flex: 1;
         }
+        .media-viewer-counter {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
         .media-viewer-actions { display: flex; gap: 8px; flex-shrink: 0; }
+        .media-viewer-stage {
+            position: relative;
+            width: 100%;
+            max-width: 1040px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            touch-action: pan-y;
+        }
+        .media-viewer-nav {
+            width: 40px;
+            height: 40px;
+            min-width: 40px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            background: rgba(15, 16, 30, 0.72);
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.15s ease, opacity 0.15s ease;
+            flex-shrink: 0;
+            z-index: 2;
+        }
+        .media-viewer-nav:hover:not(:disabled) { background: rgba(123, 110, 246, 0.35); }
+        .media-viewer-nav:disabled { opacity: 0.25; cursor: default; }
+        @media (max-width: 640px) {
+            .media-viewer-nav {
+                position: absolute;
+                top: 50%;
+                transform: translateY(-50%);
+                width: 36px;
+                height: 36px;
+                min-width: 36px;
+            }
+            .media-viewer-nav.prev { left: 6px; }
+            .media-viewer-nav.next { right: 6px; }
+        }
         .media-viewer-body {
+            flex: 1;
+            min-width: 0;
             width: 100%;
             max-width: 960px;
             max-height: calc(100vh - 110px);
+            max-height: calc(100dvh - 110px);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -1955,10 +2108,15 @@ html, body {
         .media-viewer-body video {
             max-width: 100%;
             max-height: calc(100vh - 120px);
+            max-height: calc(100dvh - 120px);
             border-radius: 14px;
             box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6);
             outline: none;
         }
+        .att-meta.openable { cursor: pointer; }
+        .att-meta.openable:hover .att-name { color: var(--accent-light, #a59cff); }
+        .att-icon.openable { cursor: pointer; }
+        .att-icon.openable:hover { background: rgba(123, 110, 246, 0.24); }
         .media-viewer-body audio {
             width: 100%;
             max-width: 480px;
@@ -2111,15 +2269,6 @@ a,
     -webkit-user-select: none;
 }
 
-.message,
-.message-text,
-.reply-quote,
-.reply-quote-text {
-    user-select: text;
-    -webkit-user-select: text;
-    -webkit-touch-callout: default;
-}
-
 .messages-container,
 .message-wrapper,
 .message-content,
@@ -2198,17 +2347,25 @@ a,
                 </button>
             </div>
 
-            <div class="pinned-bar" id="pinnedMessageBar" title="Перейти к закреплённому сообщению">
-                <div class="pinned-bar-left">
-                    <div class="pinned-bar-accent"></div>
-                    <div class="pinned-bar-body">
-                        <div class="pinned-bar-title"><i class="fas fa-thumbtack"></i> Закреплённое сообщение</div>
-                        <div class="pinned-bar-text" id="pinnedBarText"></div>
+            <div class="pinned-bar-wrap" id="pinnedBarWrap">
+                <div class="pinned-bar" id="pinnedMessageBar" title="Перейти к закреплённому сообщению">
+                    <div class="pinned-bar-left">
+                        <div class="pinned-bar-accent" id="pinnedBarAccent"></div>
+                        <div class="pinned-bar-body">
+                            <div class="pinned-bar-title" id="pinnedBarTitle"><i class="fas fa-thumbtack"></i> Закреплённое сообщение</div>
+                            <div class="pinned-bar-text" id="pinnedBarText"></div>
+                        </div>
+                    </div>
+                    <div class="pinned-bar-actions">
+                        <button class="pinned-list-btn" id="pinnedListBtn" type="button" title="Все закреплённые сообщения">
+                            <i class="fas fa-list-ul"></i><span id="pinnedListCount"></span>
+                        </button>
+                        <button class="pinned-bar-close" id="unpinBarBtn" type="button" title="Открепить для всех">
+                            <i class="fas fa-times"></i>
+                        </button>
                     </div>
                 </div>
-                <button class="pinned-bar-close" id="unpinBarBtn" type="button" title="Открепить для всех">
-                    <i class="fas fa-times"></i>
-                </button>
+                <div class="pinned-dropdown" id="pinnedDropdown"></div>
             </div>
 
             <div class="messages-container" id="messagesContainer">
@@ -2299,12 +2456,17 @@ a,
     <div class="media-viewer-overlay" id="mediaViewerOverlay">
         <div class="media-viewer-topbar">
             <div class="media-viewer-title" id="mediaViewerTitle"></div>
+            <div class="media-viewer-counter" id="mediaViewerCounter"></div>
             <div class="media-viewer-actions">
                 <a class="att-act-btn" id="mediaViewerDl" download title="Скачать"><i class="fas fa-download"></i></a>
                 <button class="att-act-btn del" id="mediaViewerClose" type="button" title="Закрыть"><i class="fas fa-times"></i></button>
             </div>
         </div>
-        <div class="media-viewer-body" id="mediaViewerBody"></div>
+        <div class="media-viewer-stage" id="mediaViewerStage">
+            <button class="media-viewer-nav prev" id="mediaViewerPrev" type="button" title="Предыдущее"><i class="fas fa-chevron-left"></i></button>
+            <div class="media-viewer-body" id="mediaViewerBody"></div>
+            <button class="media-viewer-nav next" id="mediaViewerNext" type="button" title="Следующее"><i class="fas fa-chevron-right"></i></button>
+        </div>
     </div>
     <div class="msg-ctx-backdrop" id="msgCtxBackdrop"></div>
     <div class="msg-ctx-menu" id="msgCtxMenu"></div>
@@ -3200,7 +3362,12 @@ function getUserColor(userId) {
                 const combined = new Uint8Array(iv.length + new Uint8Array(ciphertext).length);
                 combined.set(iv);
                 combined.set(new Uint8Array(ciphertext), iv.length);
-                return btoa(String.fromCharCode(...combined));
+                let binary = '';
+                const chunkSize = 0x8000;
+                for (let i = 0; i < combined.length; i += chunkSize) {
+                    binary += String.fromCharCode.apply(null, combined.subarray(i, i + chunkSize));
+                }
+                return btoa(binary);
             }
 
             async function decryptMessage(encryptedBase64, key) {
@@ -3740,22 +3907,42 @@ async function markMessagesAsDelivered(roomId) {
                     // Mark message as deleted in Firebase
 
                     
-                    const repliesSnap = await db.ref(`rooms/${currentRoomId}/messages`).once('value');
                     const updates = {
                         [`rooms/${currentRoomId}/messages/${messageId}`]: null
                     };
-                    if (repliesSnap && repliesSnap.exists()) {
-                        repliesSnap.forEach((child) => {
-                            const val = child.val();
-                            if (val && val.replyTo && val.replyTo.id === messageId) {
+                    if (isMessagePinned(messageId)) {
+                        updates[`rooms/${currentRoomId}/pinnedMessages/${messageId}`] = null;
+                        if (_legacyPinItem && _legacyPinItem.id === messageId) {
+                            updates[`rooms/${currentRoomId}/pinnedMessage`] = null;
+                        }
+                    }
+                    try {
+                        const repliesSnap = await db.ref(`rooms/${currentRoomId}/messages`)
+                            .orderByChild('replyTo/id')
+                            .equalTo(messageId)
+                            .once('value');
+                        if (repliesSnap && repliesSnap.exists()) {
+                            repliesSnap.forEach((child) => {
                                 updates[`rooms/${currentRoomId}/messages/${child.key}/replyTo`] = null;
+                            });
+                        }
+                    } catch (qErr) {
+                        console.warn('Reply cleanup query skipped:', qErr);
+                    }
+                    try {
+                        await db.ref().update(updates);
+                    } catch (uErr) {
+                        const baseUpdates = {
+                            [`rooms/${currentRoomId}/messages/${messageId}`]: null
+                        };
+                        if (isMessagePinned(messageId)) {
+                            baseUpdates[`rooms/${currentRoomId}/pinnedMessages/${messageId}`] = null;
+                            if (_legacyPinItem && _legacyPinItem.id === messageId) {
+                                baseUpdates[`rooms/${currentRoomId}/pinnedMessage`] = null;
                             }
-                        });
+                        }
+                        await db.ref().update(baseUpdates);
                     }
-                    if (currentPinnedMessage && currentPinnedMessage.id === messageId) {
-                        updates[`rooms/${currentRoomId}/pinnedMessage`] = null;
-                    }
-                    await db.ref().update(updates);
 
                     showStatus('✅ Сообщение удалено');
                 } catch (error) {
@@ -3795,14 +3982,57 @@ function setReplyTo(messageId, messageText, messageFrom) {
 
 // Функция для отмены ответа
 // ========== ЗАКРЕПЛЁННОЕ СООБЩЕНИЕ (ДЛЯ ВСЕХ) И КОНТЕКСТНОЕ МЕНЮ ==========
+const pinnedBarWrap = document.getElementById('pinnedBarWrap');
 const pinnedMessageBar = document.getElementById('pinnedMessageBar');
+const pinnedBarAccent = document.getElementById('pinnedBarAccent');
+const pinnedBarTitle = document.getElementById('pinnedBarTitle');
 const pinnedBarText = document.getElementById('pinnedBarText');
+const pinnedListBtn = document.getElementById('pinnedListBtn');
+const pinnedListCount = document.getElementById('pinnedListCount');
+const pinnedDropdown = document.getElementById('pinnedDropdown');
 const unpinBarBtn = document.getElementById('unpinBarBtn');
 const msgCtxBackdrop = document.getElementById('msgCtxBackdrop');
 const msgCtxMenu = document.getElementById('msgCtxMenu');
 
-let currentPinnedMessage = null; // { id, text, from, ts }
-let pinnedMessageRef = null;
+let currentPinnedMessages = []; // [{ id, text, from, ts, legacy? }], newest first
+let pinnedBarIndex = 0;
+let pinnedDropdownOpen = false;
+let pinnedMessagesRef = null;
+let legacyPinnedRef = null;
+let _multiPinItems = [];
+let _legacyPinItem = null;
+
+function isMessagePinned(messageId) {
+    return Boolean(messageId && currentPinnedMessages.some(p => p && p.id === messageId));
+}
+function getActivePinnedMessage() {
+    if (!currentPinnedMessages.length) return null;
+    if (pinnedBarIndex < 0 || pinnedBarIndex >= currentPinnedMessages.length) pinnedBarIndex = 0;
+    return currentPinnedMessages[pinnedBarIndex];
+}
+function closePinnedDropdown() {
+    pinnedDropdownOpen = false;
+    if (pinnedDropdown) pinnedDropdown.classList.remove('show');
+}
+function rebuildPinnedList() {
+    const map = new Map();
+    if (_legacyPinItem && _legacyPinItem.id) {
+        map.set(_legacyPinItem.id, _legacyPinItem);
+    }
+    for (const item of _multiPinItems) {
+        if (item && item.id) map.set(item.id, item);
+    }
+    const prevActiveId = (currentPinnedMessages[pinnedBarIndex] && currentPinnedMessages[pinnedBarIndex].id) || null;
+    currentPinnedMessages = Array.from(map.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    if (prevActiveId) {
+        const nextIdx = currentPinnedMessages.findIndex(p => p.id === prevActiveId);
+        pinnedBarIndex = nextIdx >= 0 ? nextIdx : 0;
+    } else {
+        pinnedBarIndex = 0;
+    }
+    if (currentPinnedMessages.length < 2) closePinnedDropdown();
+    updatePinnedBarUI();
+}
 
 function closeMessageContextMenu() {
     if (msgCtxMenu) msgCtxMenu.classList.remove('show');
@@ -3826,18 +4056,11 @@ document.addEventListener('pointerdown', (e) => {
 
 
 
-let recentSelectionEndUntil = 0;
-
 document.addEventListener('selectionchange', () => {
     const sel = window.getSelection ? window.getSelection() : null;
     const hasText = Boolean(sel && !sel.isCollapsed && sel.toString().trim().length > 0);
-    if (hasText) {
-        recentSelectionEndUntil = Date.now() + 300;
-        if (msgCtxMenu && msgCtxMenu.classList.contains('show')) {
-            closeMessageContextMenu();
-        }
-    } else if (recentSelectionEndUntil > 0) {
-        recentSelectionEndUntil = Date.now() + 250;
+    if (hasText && msgCtxMenu && msgCtxMenu.classList.contains('show')) {
+        closeMessageContextMenu();
     }
 });
 function hasActiveTextSelection(targetEl) {
@@ -3849,39 +4072,88 @@ function hasActiveTextSelection(targetEl) {
 
 
 
-if (msgCtxBackdrop) {
-    msgCtxBackdrop.addEventListener('click', closeMessageContextMenu);
-    msgCtxBackdrop.addEventListener('contextmenu', (e) => {
-        e.preventDefault();
-        closeMessageContextMenu();
-        const under = document.elementFromPoint(e.clientX, e.clientY);
-        const msgUnder = under ? (under.closest('.message') || under.closest('.message-wrapper')) : null;
-        if (msgUnder && (!under || !under.closest('a'))) {
-            msgUnder.dispatchEvent(new MouseEvent('contextmenu', {
-                bubbles: true,
-                cancelable: true,
-                clientX: e.clientX,
-                clientY: e.clientY,
-                button: 2
-            }));
-        }
-    });
-}
+
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMessageContextMenu(); });
 if (messagesContainer) messagesContainer.addEventListener('scroll', closeMessageContextMenu, { passive: true });
 
+function renderPinnedDropdown() {
+    if (!pinnedDropdown) return;
+    pinnedDropdown.innerHTML = '';
+    if (!pinnedDropdownOpen || currentPinnedMessages.length < 2) {
+        pinnedDropdown.classList.remove('show');
+        return;
+    }
+    const total = currentPinnedMessages.length;
+    currentPinnedMessages.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = `pinned-dd-item${idx === pinnedBarIndex ? ' active' : ''}`;
+        const num = document.createElement('span');
+        num.className = 'pinned-dd-idx';
+        num.textContent = `#${total - idx}`;
+        const txt = document.createElement('span');
+        txt.className = 'pinned-dd-text';
+        txt.textContent = item.text || 'Сообщение';
+        const unp = document.createElement('button');
+        unp.type = 'button';
+        unp.className = 'pinned-dd-unpin';
+        unp.title = 'Открепить это сообщение';
+        unp.innerHTML = '<i class="fas fa-times"></i>';
+        unp.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            unpinMessageForRoom(item.id);
+        });
+        row.addEventListener('click', () => {
+            pinnedBarIndex = idx;
+            closePinnedDropdown();
+            updatePinnedBarUI();
+            scrollToRepliedMessage(item.id);
+        });
+        row.appendChild(num);
+        row.appendChild(txt);
+        row.appendChild(unp);
+        pinnedDropdown.appendChild(row);
+    });
+    pinnedDropdown.classList.add('show');
+}
 function updatePinnedBarUI() {
     if (!pinnedMessageBar || !pinnedBarText) return;
     const wasShown = pinnedMessageBar.classList.contains('show');
-    const show = Boolean(currentRoomId && currentPinnedMessage && currentPinnedMessage.id && !isAttachmentsOpen);
+    const total = currentPinnedMessages.length;
+    const active = getActivePinnedMessage();
+    const show = Boolean(currentRoomId && active && active.id && !isAttachmentsOpen);
     const mc = messagesContainer;
     const nearBottom = mc ? (mc.scrollHeight - mc.scrollTop - mc.clientHeight < 140) : false;
     const prevScrollTop = mc ? mc.scrollTop : 0;
     const prevHeight = mc ? mc.clientHeight : 0;
 
     pinnedMessageBar.classList.toggle('show', show);
-    if (show) {
-        pinnedBarText.textContent = currentPinnedMessage.text || 'Сообщение';
+    if (!show) {
+        closePinnedDropdown();
+    } else {
+        pinnedBarText.textContent = active.text || 'Сообщение';
+        if (pinnedBarTitle) {
+            const displayNum = total - pinnedBarIndex;
+            pinnedBarTitle.innerHTML = total > 1
+                ? `<i class="fas fa-thumbtack"></i> Закреплённое сообщение #${displayNum}`
+                : `<i class="fas fa-thumbtack"></i> Закреплённое сообщение`;
+        }
+        if (pinnedBarAccent) {
+            pinnedBarAccent.innerHTML = '';
+            const segCount = Math.min(total, 5);
+            const activeSeg = total <= 5
+                ? pinnedBarIndex
+                : Math.round((pinnedBarIndex / Math.max(1, total - 1)) * (segCount - 1));
+            for (let i = 0; i < segCount; i++) {
+                const seg = document.createElement('div');
+                seg.className = `pinned-bar-seg${i === activeSeg ? ' active' : ''}`;
+                pinnedBarAccent.appendChild(seg);
+            }
+        }
+        if (pinnedListBtn && pinnedListCount) {
+            pinnedListBtn.classList.toggle('show', total > 1);
+            pinnedListCount.textContent = total > 1 ? String(total) : '';
+        }
+        renderPinnedDropdown();
     }
 
     if (mc && show !== wasShown) {
@@ -3896,23 +4168,53 @@ function updatePinnedBarUI() {
     }
 }
 function detachPinnedListener() {
-    if (pinnedMessageRef) {
-        try { pinnedMessageRef.off(); } catch (_) {}
-        pinnedMessageRef = null;
+    if (pinnedMessagesRef) {
+        try { pinnedMessagesRef.off(); } catch (_) {}
+        pinnedMessagesRef = null;
     }
-    currentPinnedMessage = null;
+    if (legacyPinnedRef) {
+        try { legacyPinnedRef.off(); } catch (_) {}
+        legacyPinnedRef = null;
+    }
+    _multiPinItems = [];
+    _legacyPinItem = null;
+    currentPinnedMessages = [];
+    pinnedBarIndex = 0;
+    closePinnedDropdown();
     updatePinnedBarUI();
 }
 function attachPinnedListener(roomId) {
     detachPinnedListener();
     if (!roomId) return;
-    pinnedMessageRef = db.ref(`rooms/${roomId}/pinnedMessage`);
-    pinnedMessageRef.on('value', async (snap) => {
+    pinnedMessagesRef = db.ref(`rooms/${roomId}/pinnedMessages`);
+    pinnedMessagesRef.on('value', async (snap) => {
+        if (currentRoomId !== roomId) return;
+        const val = snap.val();
+        if (!val || typeof val !== 'object') {
+            _multiPinItems = [];
+            rebuildPinnedList();
+            return;
+        }
+        const entries = Object.entries(val).filter(([, v]) => v && v.id);
+        const decrypted = await Promise.all(entries.map(async ([k, v]) => {
+            let plainText = v.text || '';
+            if (v.encrypted && plainText && cryptoKey) {
+                plainText = await decryptMessage(plainText, cryptoKey);
+            }
+            return { id: v.id || k, text: plainText, from: v.from || null, ts: v.ts || 0 };
+        }));
+        if (currentRoomId !== roomId) return;
+        _multiPinItems = decrypted;
+        rebuildPinnedList();
+    });
+    // Обратная совместимость со старым одиночным pinnedMessage
+    legacyPinnedRef = db.ref(`rooms/${roomId}/pinnedMessage`);
+    legacyPinnedRef.on('value', async (snap) => {
         if (currentRoomId !== roomId) return;
         const val = snap.val();
         if (!val || !val.id) {
-            currentPinnedMessage = null;
-            updatePinnedBarUI();
+            _legacyPinItem = null;
+            rebuildPinnedList();
             return;
         }
         let plainText = val.text || '';
@@ -3920,45 +4222,74 @@ function attachPinnedListener(roomId) {
             plainText = await decryptMessage(plainText, cryptoKey);
         }
         if (currentRoomId !== roomId) return;
-        currentPinnedMessage = { id: val.id, text: plainText, from: val.from || null, ts: val.ts || 0 };
-        updatePinnedBarUI();
+        _legacyPinItem = { id: val.id, text: plainText, from: val.from || null, ts: val.ts || 0, legacy: true };
+        rebuildPinnedList();
     });
 }
 async function pinMessageForRoom(messageId, plainText, messageFrom) {
     if (!currentRoomId || !messageId || !cryptoKey) return;
     try {
         const encrypted = await encryptMessage(String(plainText || ''), cryptoKey);
-        await db.ref(`rooms/${currentRoomId}/pinnedMessage`).set({
+        await db.ref(`rooms/${currentRoomId}/pinnedMessages/${messageId}`).set({
             id: messageId,
             text: encrypted,
             encrypted: true,
             from: messageFrom || userId,
             ts: Date.now()
         });
+        pinnedBarIndex = 0;
         showStatus('📌 Сообщение закреплено для всех');
     } catch (_) {
         showStatus('Не удалось закрепить сообщение', true);
     }
 }
-async function unpinMessageForRoom() {
+async function unpinMessageForRoom(targetMessageId) {
     if (!currentRoomId) return;
+    const active = getActivePinnedMessage();
+    const idToRemove = targetMessageId || (active && active.id);
+    if (!idToRemove) return;
     try {
-        await db.ref(`rooms/${currentRoomId}/pinnedMessage`).remove();
+        const updates = {
+            [`rooms/${currentRoomId}/pinnedMessages/${idToRemove}`]: null
+        };
+        if (_legacyPinItem && _legacyPinItem.id === idToRemove) {
+            updates[`rooms/${currentRoomId}/pinnedMessage`] = null;
+        }
+        await db.ref().update(updates);
         showStatus('Сообщение откреплено');
     } catch (_) {}
 }
+if (pinnedListBtn) {
+    pinnedListBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (currentPinnedMessages.length < 2) return;
+        pinnedDropdownOpen = !pinnedDropdownOpen;
+        renderPinnedDropdown();
+    });
+}
+document.addEventListener('click', (e) => {
+    if (pinnedDropdownOpen && pinnedBarWrap && !pinnedBarWrap.contains(e.target)) {
+        closePinnedDropdown();
+    }
+});
 if (pinnedMessageBar) {
     pinnedMessageBar.addEventListener('click', (e) => {
-        if (e.target.closest('#unpinBarBtn')) return;
-        if (currentPinnedMessage && currentPinnedMessage.id) {
-            scrollToRepliedMessage(currentPinnedMessage.id);
+        if (e.target.closest('#unpinBarBtn') || e.target.closest('#pinnedListBtn')) return;
+        const active = getActivePinnedMessage();
+        if (active && active.id) {
+            scrollToRepliedMessage(active.id);
+            if (currentPinnedMessages.length > 1) {
+                pinnedBarIndex = (pinnedBarIndex + 1) % currentPinnedMessages.length;
+                updatePinnedBarUI();
+            }
         }
     });
 }
 if (unpinBarBtn) {
     unpinBarBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        unpinMessageForRoom();
+        const active = getActivePinnedMessage();
+        if (active && active.id) unpinMessageForRoom(active.id);
     });
 }
 function extractFirstHttpUrl(rawText) {
@@ -3994,14 +4325,14 @@ function openMessageContextMenu(x, y, info) {
         msgCtxMenu.appendChild(linkItem);
     }
 
-    const isPinnedHere = Boolean(currentPinnedMessage && currentPinnedMessage.id === info.messageId);
+    const isPinnedHere = isMessagePinned(info.messageId);
     const pinItem = document.createElement('button');
     pinItem.type = 'button';
     pinItem.className = 'msg-ctx-item';
     pinItem.innerHTML = `<i class="fas fa-thumbtack"></i> <span>${isPinnedHere ? 'Открепить' : 'Закрепить'}</span>`;
     pinItem.addEventListener('click', () => {
         closeMessageContextMenu();
-        if (isPinnedHere) unpinMessageForRoom();
+        if (isPinnedHere) unpinMessageForRoom(info.messageId);
         else pinMessageForRoom(info.messageId, info.text, info.messageFrom);
     });
     msgCtxMenu.appendChild(pinItem);
@@ -4111,29 +4442,38 @@ async function sendMessage(text) {
             });
           
 
-            if (currentPinnedMessage && currentPinnedMessage.id === editId) {
-                await db.ref(`rooms/${currentRoomId}/pinnedMessage`).update({
-                    text: encrypted,
-                    encrypted: true
-                }).catch(() => {});
+            if (isMessagePinned(editId)) {
+                const pinUpdates = {};
+                if (_multiPinItems.some(p => p.id === editId)) {
+                    pinUpdates[`rooms/${currentRoomId}/pinnedMessages/${editId}/text`] = encrypted;
+                    pinUpdates[`rooms/${currentRoomId}/pinnedMessages/${editId}/encrypted`] = true;
+                }
+                if (_legacyPinItem && _legacyPinItem.id === editId) {
+                    pinUpdates[`rooms/${currentRoomId}/pinnedMessage/text`] = encrypted;
+                    pinUpdates[`rooms/${currentRoomId}/pinnedMessage/encrypted`] = true;
+                }
+                if (Object.keys(pinUpdates).length > 0) {
+                    await db.ref().update(pinUpdates).catch(() => {});
+                }
             }
             // Обновляем цитату replyTo во всех сообщениях, которые отвечают на отредактированное
             const shortReplyPlain = text.substring(0, 50) + (text.length > 50 ? '...' : '');
             const encryptedReplyShort = await encryptMessage(shortReplyPlain, cryptoKey);
-            db.ref(`rooms/${currentRoomId}/messages`).once('value').then((snap) => {
-                if (!snap || !snap.exists()) return;
-                const updates = {};
-                snap.forEach((child) => {
-                    const v = child.val();
-                    if (v && v.replyTo && v.replyTo.id === editId) {
+            db.ref(`rooms/${currentRoomId}/messages`)
+                .orderByChild('replyTo/id')
+                .equalTo(editId)
+                .once('value')
+                .then((snap) => {
+                    if (!snap || !snap.exists()) return;
+                    const updates = {};
+                    snap.forEach((child) => {
                         updates[`${child.key}/replyTo/text`] = encryptedReplyShort;
                         updates[`${child.key}/replyTo/encrypted`] = true;
+                    });
+                    if (Object.keys(updates).length > 0) {
+                        db.ref(`rooms/${currentRoomId}/messages`).update(updates).catch(() => {});
                     }
-                });
-                if (Object.keys(updates).length > 0) {
-                    db.ref(`rooms/${currentRoomId}/messages`).update(updates).catch(() => {});
-                }
-            }).catch(() => {});
+                }).catch(() => {});
             document.querySelectorAll(`.reply-quote[data-reply-target="${editId}"] .reply-quote-text`).forEach((el) => {
                 el.textContent = shortReplyPlain;
             });
@@ -4562,6 +4902,16 @@ async function loadMessages(roomId, key, loadMore = false, switchToken = activeS
                 addMessageToUI(decrypted, isOwn, msg.ts, msg.delivered || false, msg.id, msg.from, msg);
             }
             messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            const targetRoomForScroll = roomId;
+            const targetTokenForScroll = switchToken;
+            const pinBottom = () => {
+                if (currentRoomId !== targetRoomForScroll || targetTokenForScroll !== activeSwitchRoomToken) return;
+                if (typeof isAttachmentsOpen !== 'undefined' && isAttachmentsOpen) return;
+                if (messagesContainer) messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            };
+            requestAnimationFrame(pinBottom);
+            setTimeout(pinBottom, 120);
+            setTimeout(pinBottom, 350);
         }
 
         if (hasMoreMessages && !allMessagesLoaded) {
@@ -5197,14 +5547,54 @@ function setupGlobalPresence() {
             const attCountFiles = document.getElementById('attCountFiles');
             const mediaViewerOverlay = document.getElementById('mediaViewerOverlay');
             const mediaViewerTitle = document.getElementById('mediaViewerTitle');
+            const mediaViewerCounter = document.getElementById('mediaViewerCounter');
+            const mediaViewerStage = document.getElementById('mediaViewerStage');
             const mediaViewerBody = document.getElementById('mediaViewerBody');
+            const mediaViewerPrev = document.getElementById('mediaViewerPrev');
+            const mediaViewerNext = document.getElementById('mediaViewerNext');
             const mediaViewerDl = document.getElementById('mediaViewerDl');
             const mediaViewerClose = document.getElementById('mediaViewerClose');
             let currentAttTab = 'media';
+            let currentMediaList = [];
+            let currentMediaIndex = -1;
 
             function isMediaMime(mime) {
                 const m = String(mime || '').toLowerCase();
                 return m.startsWith('image/') || m.startsWith('video/') || m.startsWith('audio/');
+            }
+            function openCachedFile(item) {
+                if (!item || !item.url) return;
+                if (isMediaMime(item.mime)) {
+                    openMediaViewer(item);
+                    return;
+                }
+                if (window.AndroidBridge && typeof window.AndroidBridge.saveFileBase64 === 'function') {
+                    saveBlobViaAndroidBridge(item.url, item.name, item.mime);
+                    return;
+                }
+                const a = document.createElement('a');
+                a.href = item.url;
+                a.target = '_blank';
+                a.rel = 'noopener';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+            }
+            function updateMediaNavUI() {
+                const total = currentMediaList.length;
+                if (mediaViewerCounter) {
+                    mediaViewerCounter.textContent = total > 1 && currentMediaIndex >= 0
+                        ? `${currentMediaIndex + 1} / ${total}`
+                        : '';
+                }
+                if (mediaViewerPrev) {
+                    mediaViewerPrev.style.display = total > 1 ? 'flex' : 'none';
+                    mediaViewerPrev.disabled = currentMediaIndex <= 0;
+                }
+                if (mediaViewerNext) {
+                    mediaViewerNext.style.display = total > 1 ? 'flex' : 'none';
+                    mediaViewerNext.disabled = currentMediaIndex < 0 || currentMediaIndex >= total - 1;
+                }
             }
             function closeMediaViewer() {
                 if (!mediaViewerOverlay) return;
@@ -5213,9 +5603,12 @@ function setupGlobalPresence() {
                     mediaViewerBody.querySelectorAll('video, audio').forEach(el => { try { el.pause(); } catch (_) {} });
                     mediaViewerBody.innerHTML = '';
                 }
+                currentMediaList = [];
+                currentMediaIndex = -1;
             }
-            function openMediaViewer(item) {
+            function renderMediaViewerItem(item) {
                 if (!mediaViewerOverlay || !mediaViewerBody || !item || !item.url) return;
+                mediaViewerBody.querySelectorAll('video, audio').forEach(el => { try { el.pause(); } catch (_) {} });
                 if (mediaViewerTitle) mediaViewerTitle.textContent = item.name || 'Медиа';
                 if (mediaViewerDl) {
                     mediaViewerDl.href = item.url;
@@ -5248,15 +5641,71 @@ function setupGlobalPresence() {
                     aud.autoplay = true;
                     mediaViewerBody.appendChild(aud);
                 }
+                updateMediaNavUI();
                 mediaViewerOverlay.classList.add('show');
+            }
+            function openMediaViewer(item, listOverride) {
+                if (!item || !item.url) return;
+                if (Array.isArray(listOverride) && listOverride.length) {
+                    currentMediaList = listOverride;
+                } else if (currentRoomId && typeof getRoomFiles === 'function') {
+                    currentMediaList = getRoomFiles(currentRoomId)
+                        .filter(x => x && x.status === 'done' && x.url && isMediaMime(x.mime))
+                        .slice()
+                        .sort((a, b) => {
+                            const ap = a.pinned ? 1 : 0;
+                            const bp = b.pinned ? 1 : 0;
+                            if (ap !== bp) return bp - ap;
+                            return (b.ts || 0) - (a.ts || 0);
+                        });
+                } else {
+                    currentMediaList = [item];
+                }
+                const idx = currentMediaList.findIndex(x => x && x.id === item.id);
+                currentMediaIndex = idx >= 0 ? idx : 0;
+                renderMediaViewerItem(currentMediaList[currentMediaIndex] || item);
+            }
+            function stepMediaViewer(delta) {
+                if (!currentMediaList.length) return;
+                const nextIdx = currentMediaIndex + delta;
+                if (nextIdx < 0 || nextIdx >= currentMediaList.length) return;
+                currentMediaIndex = nextIdx;
+                renderMediaViewerItem(currentMediaList[currentMediaIndex]);
+            }
+            if (mediaViewerPrev) mediaViewerPrev.addEventListener('click', (e) => { e.stopPropagation(); stepMediaViewer(-1); });
+            if (mediaViewerNext) mediaViewerNext.addEventListener('click', (e) => { e.stopPropagation(); stepMediaViewer(1); });
+            if (mediaViewerStage) {
+                let mvTouchX = 0;
+                let mvTouchY = 0;
+                let mvSwiping = false;
+                mediaViewerStage.addEventListener('touchstart', (e) => {
+                    if (!e.touches || e.touches.length !== 1) return;
+                    mvTouchX = e.touches[0].clientX;
+                    mvTouchY = e.touches[0].clientY;
+                    mvSwiping = true;
+                }, { passive: true });
+                mediaViewerStage.addEventListener('touchend', (e) => {
+                    if (!mvSwiping || !e.changedTouches || !e.changedTouches.length) return;
+                    mvSwiping = false;
+                    const dx = e.changedTouches[0].clientX - mvTouchX;
+                    const dy = e.changedTouches[0].clientY - mvTouchY;
+                    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                        stepMediaViewer(dx < 0 ? 1 : -1);
+                    }
+                }, { passive: true });
             }
             if (mediaViewerClose) mediaViewerClose.addEventListener('click', closeMediaViewer);
             if (mediaViewerOverlay) {
                 mediaViewerOverlay.addEventListener('click', (e) => {
-                    if (e.target === mediaViewerOverlay) closeMediaViewer();
+                    if (e.target === mediaViewerOverlay || e.target === mediaViewerStage) closeMediaViewer();
                 });
             }
-            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMediaViewer(); });
+            document.addEventListener('keydown', (e) => {
+                if (!mediaViewerOverlay || !mediaViewerOverlay.classList.contains('show')) return;
+                if (e.key === 'Escape') closeMediaViewer();
+                else if (e.key === 'ArrowLeft') stepMediaViewer(-1);
+                else if (e.key === 'ArrowRight') stepMediaViewer(1);
+            });
             if (attTabMedia) attTabMedia.addEventListener('click', () => {
                 currentAttTab = 'media';
                 attTabMedia.classList.add('active');
@@ -5839,7 +6288,8 @@ function performDeleteAttachment(item) {
                     } else {
                         const ic = document.createElement('div');
                         const isPlayable = Boolean(it.url && it.status === 'done' && ((it.mime || '').startsWith('video/') || (it.mime || '').startsWith('audio/')));
-                        ic.className = `att-icon${isPlayable ? ' playable' : ''}`;
+                        const isOpenableFile = Boolean(it.url && it.status === 'done' && !isPlayable);
+                        ic.className = `att-icon${isPlayable ? ' playable' : ''}${isOpenableFile ? ' openable' : ''}`;
                         const cls = (it.mime || '').startsWith('video/') ? 'fa-file-video'
                             : (it.mime || '').startsWith('audio/') ? 'fa-file-audio'
                             : (it.mime || '').includes('pdf') ? 'fa-file-pdf'
@@ -5849,11 +6299,19 @@ function performDeleteAttachment(item) {
                         if (isPlayable) {
                             ic.title = 'Смотреть / слушать';
                             ic.addEventListener('click', () => openMediaViewer(it));
+                        } else if (isOpenableFile) {
+                            ic.title = 'Открыть из кэша';
+                            ic.addEventListener('click', () => openCachedFile(it));
                         }
                         card.appendChild(ic);
                     }
                     const meta = document.createElement('div');
-                    meta.className = 'att-meta';
+                    const canOpenMeta = Boolean(it.url && it.status === 'done');
+                    meta.className = `att-meta${canOpenMeta ? ' openable' : ''}`;
+                    if (canOpenMeta) {
+                        meta.title = isMediaMime(it.mime) ? 'Открыть медиа' : 'Открыть из кэша';
+                        meta.addEventListener('click', () => openCachedFile(it));
+                    }
                     const nameEl = document.createElement('div');
                     nameEl.className = 'att-name';
                     nameEl.textContent = it.name;
@@ -5966,7 +6424,7 @@ del.addEventListener('click', () => {
                 }
                 updateP2PStatusUI();
             }
-            function teardownP2PRoom() {
+            function teardownP2PRoom(keepAttachmentsOpen = false) {
                 Array.from(p2pPeers.keys()).forEach(closeP2PPeer);
                 p2pOutgoingSignalRefs.forEach(ref => {
                     try { ref.onDisconnect().cancel().catch(() => {}); } catch (_) {}
@@ -5984,7 +6442,7 @@ del.addEventListener('click', () => {
                 p2pOtherOnline = 0;
                 p2pIncomingBuffers.clear();
                 p2pRequestedSyncIds.clear();
-                if (isAttachmentsOpen) setAttachmentsView(false);
+                if (!keepAttachmentsOpen && isAttachmentsOpen) setAttachmentsView(false);
                 updateP2PStatusUI();
             }
             function sendP2PSignal(roomId, toId, payload) {
@@ -6252,7 +6710,7 @@ del.addEventListener('click', () => {
             }
             function initP2PSignaling(roomId) {
                 if (p2pSignalRoomId === roomId && p2pSignalRef) return;
-                teardownP2PRoom();
+                teardownP2PRoom(currentRoomId === roomId);
                 p2pSignalRoomId = roomId;
                 p2pSignalRef = db.ref(`rooms/${roomId}/rtc/${userId}`);
                 p2pSignalRef.onDisconnect().remove();
@@ -6867,6 +7325,16 @@ setupScrollHandler();
 
 ensureAllRoomMenuListeners()
 }
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', () => {
+                    if (!messagesContainer) return;
+                    if (typeof isAttachmentsOpen !== 'undefined' && isAttachmentsOpen) return;
+                    const distFromBottom = messagesContainer.scrollHeight - messagesContainer.scrollTop - messagesContainer.clientHeight;
+                    if (distFromBottom < 180) {
+                        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                    }
+                });
+            }
             initialize();
 
             // Cleanup on unload
