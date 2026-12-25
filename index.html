@@ -2451,6 +2451,9 @@ a,
             align-items: center;
             justify-content: space-between;
             gap: 12px;
+            flex-shrink: 0;
+            position: relative;
+            z-index: 3;
         }
         .call-title-wrap { min-width: 0; }
         .call-room-title {
@@ -2483,12 +2486,40 @@ a,
             min-height: 0;
             display: flex;
             flex-wrap: wrap;
-            align-items: center;
+            align-items: flex-start;
             justify-content: center;
-            align-content: center;
-            gap: 24px;
+            align-content: flex-start;
+            align-content: safe center;
+            gap: 16px;
             overflow-y: auto;
-            padding: 12px 12px 96px;
+            -webkit-overflow-scrolling: touch;
+            padding: 12px 10px 116px;
+        }
+        @media (max-width: 768px) {
+            .call-grid {
+                align-content: flex-start;
+                gap: 12px;
+                padding: 8px 6px 120px;
+            }
+            .call-tile.has-video {
+                width: 100%;
+                max-width: 440px;
+            }
+        }
+        .call-tile,
+        .call-tile video,
+        .call-avatar,
+        .call-tile-mic,
+        .call-ctrl-btn,
+        .call-circle-btn,
+        .call-min-btn,
+        .call-mini-bar,
+        .chat-header-call-btn {
+            -webkit-tap-highlight-color: transparent;
+            outline: none;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
         }
         .call-tile {
             position: relative;
@@ -2590,6 +2621,9 @@ a,
             justify-content: center;
             gap: 18px;
             padding: 8px 0;
+            flex-shrink: 0;
+            position: relative;
+            z-index: 3;
         }
         .call-ctrl-btn {
             width: 56px;
@@ -7951,6 +7985,65 @@ ensureAllRoomMenuListeners()
             const callPeers = new Map(); // peerId -> { pc, stream, pendingCandidates, makingOffer }
             let callRemoteParticipants = new Map(); // peerId -> stateObj
             let callRejectedForKey = '';
+            let callAudioCtx = null;
+            let ringtoneTimer = null;
+            function getCallAudioCtx() {
+                try {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (!AC) return null;
+                    if (!callAudioCtx) callAudioCtx = new AC();
+                    if (callAudioCtx.state === 'suspended') callAudioCtx.resume().catch(() => {});
+                    return callAudioCtx;
+                } catch (_) {
+                    return null;
+                }
+            }
+            function playTone(freq, startOffset, duration, gainPeak = 0.08, type = 'sine') {
+                const ctx = getCallAudioCtx();
+                if (!ctx) return;
+                try {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
+                    gain.gain.setValueAtTime(0.0001, ctx.currentTime + startOffset);
+                    gain.gain.exponentialRampToValueAtTime(gainPeak, ctx.currentTime + startOffset + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + startOffset + duration);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + startOffset);
+                    osc.stop(ctx.currentTime + startOffset + duration + 0.02);
+                } catch (_) {}
+            }
+            function playRingBurst() {
+                // Мягкий двойной перезвон (C5 -> E5 -> G5)
+                playTone(523.25, 0.00, 0.24, 0.06, 'sine');
+                playTone(659.25, 0.14, 0.24, 0.06, 'sine');
+                playTone(783.99, 0.28, 0.34, 0.07, 'sine');
+                playTone(659.25, 0.65, 0.28, 0.05, 'sine');
+                playTone(783.99, 0.80, 0.40, 0.06, 'sine');
+            }
+            function startIncomingRingtone() {
+                if (ringtoneTimer) return;
+                playRingBurst();
+                ringtoneTimer = setInterval(playRingBurst, 2600);
+            }
+            function stopIncomingRingtone() {
+                if (ringtoneTimer) {
+                    clearInterval(ringtoneTimer);
+                    ringtoneTimer = null;
+                }
+            }
+            function playCallChime(kind) {
+                if (kind === 'join') {
+                    playTone(440, 0.00, 0.14, 0.06, 'sine');
+                    playTone(659.25, 0.09, 0.22, 0.07, 'sine');
+                } else if (kind === 'leave') {
+                    playTone(523.25, 0.00, 0.14, 0.05, 'sine');
+                    playTone(349.23, 0.10, 0.22, 0.06, 'sine');
+                }
+            }
+
 
             function updateCallButtonsUI() {
                 const remoteCount = callRemoteParticipants.size;
@@ -8014,8 +8107,10 @@ ensureAllRoomMenuListeners()
                             : 'P2P аудио / видео';
                     }
                     if (incomingCallBanner) incomingCallBanner.classList.add('show');
-                } else if (incomingCallBanner) {
-                    incomingCallBanner.classList.remove('show');
+                    startIncomingRingtone();
+                } else {
+                    if (incomingCallBanner) incomingCallBanner.classList.remove('show');
+                    stopIncomingRingtone();
                 }
             }
 
@@ -8071,16 +8166,15 @@ ensureAllRoomMenuListeners()
                         let pressT = null;
                         let longFired = false;
                         const clearT = () => { if (pressT) { clearTimeout(pressT); pressT = null; } };
-                        const toggleVolPopup = () => {
-                            const wasOpen = openVolPopupPeerId === peerId;
+                        let lastPopupOpenAt = 0;
+                        const openVolPopup = () => {
                             closeAllCallVolPopups();
-                            if (!wasOpen) {
-                                openVolPopupPeerId = peerId;
-                                const stAudio = getPeerAudioSettings(peerId);
-                                slider.value = String(stAudio.muted ? 0 : stAudio.volume);
-                                pct.textContent = `${Math.round((stAudio.muted ? 0 : stAudio.volume) * 100)}%`;
-                                volPopup.classList.add('show');
-                            }
+                            openVolPopupPeerId = peerId;
+                            lastPopupOpenAt = Date.now();
+                            const stAudio = getPeerAudioSettings(peerId);
+                            slider.value = String(stAudio.muted ? 0 : stAudio.volume);
+                            pct.textContent = `${Math.round((stAudio.muted ? 0 : stAudio.volume) * 100)}%`;
+                            volPopup.classList.add('show');
                         };
                         tile.addEventListener('pointerdown', (e) => {
                             if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -8090,7 +8184,7 @@ ensureAllRoomMenuListeners()
                             pressT = setTimeout(() => {
                                 longFired = true;
                                 if (navigator.vibrate) try { navigator.vibrate(14); } catch (_) {}
-                                toggleVolPopup();
+                                openVolPopup();
                             }, 380);
                         });
                         tile.addEventListener('pointerup', (e) => {
@@ -8099,7 +8193,7 @@ ensureAllRoomMenuListeners()
                             clearT();
                             if (!longFired) {
                                 if (openVolPopupPeerId === peerId) {
-                                    closeAllCallVolPopups();
+                                    if (Date.now() - lastPopupOpenAt > 250) closeAllCallVolPopups();
                                     return;
                                 }
                                 const stAudio = getPeerAudioSettings(peerId);
@@ -8113,7 +8207,8 @@ ensureAllRoomMenuListeners()
                             if (e.target.closest('.call-vol-popup')) return;
                             e.preventDefault();
                             clearT();
-                            toggleVolPopup();
+                            if (openVolPopupPeerId === peerId && Date.now() - lastPopupOpenAt < 800) return;
+                            openVolPopup();
                         });
                     }
 
@@ -8447,6 +8542,8 @@ ensureAllRoomMenuListeners()
                 callCamOn = false;
                 callSessionStartTs = Date.now();
                 callRejectedForKey = '';
+                stopIncomingRingtone();
+                playCallChime('join');
 
                 const rInfo = rooms.get(callRoomId);
                 if (callRoomTitle) callRoomTitle.textContent = (rInfo && rInfo.name) ? rInfo.name : `Чат ${callRoomId}`;
@@ -8506,8 +8603,12 @@ ensureAllRoomMenuListeners()
                 callPeerAudioSettings.clear();
                 closeAllCallVolPopups();
                 updateCallBackBadgeUI();
+                stopIncomingRingtone();
                 updateCallButtonsUI();
-                if (wasIn && !silent) showStatus('Звонок завершён');
+                if (wasIn && !silent) {
+                    playCallChime('leave');
+                    showStatus('Звонок завершён');
+                }
             }
 
             function toggleCallMute() {
@@ -8565,6 +8666,7 @@ ensureAllRoomMenuListeners()
             if (callBtn) callBtn.addEventListener('click', () => joinCall());
             if (acceptCallBtn) acceptCallBtn.addEventListener('click', () => joinCall());
             function dismissIncomingCallBanner() {
+                stopIncomingRingtone();
                 callRejectedForKey = `${callStateRoomId || ''}:${Array.from(callRemoteParticipants.keys()).sort().join(',')}`;
                 if (incomingCallBanner) {
                     incomingCallBanner.classList.remove('show', 'swiping');
