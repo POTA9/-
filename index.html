@@ -2142,6 +2142,38 @@ html, body {
         .edit-panel-content { min-width: 0; flex: 1; }
         .edit-panel-title { font-size: 0.76rem; color: #60a5fa; font-weight: 600; display: flex; align-items: center; gap: 5px; }
         .edit-panel-text { font-size: 0.84rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .room-call-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: rgba(16, 185, 129, 0.28);
+            border: 1px solid #34d399;
+            color: #6ee7b7;
+            font-size: 0.68rem;
+            flex-shrink: 0;
+            animation: callPulse 1.6s infinite;
+            margin-right: 4px;
+        }
+        .att-card.unseen {
+            border-color: rgba(123, 110, 246, 0.72);
+            background: rgba(123, 110, 246, 0.08);
+        }
+        .att-unseen-dot {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #7b6ef6;
+            margin-right: 6px;
+            vertical-align: middle;
+            box-shadow: 0 0 8px rgba(123, 110, 246, 0.8);
+            flex-shrink: 0;
+        }
+
         .att-card.pinned {
             border-color: rgba(245, 158, 11, 0.55);
             background: rgba(245, 158, 11, 0.06);
@@ -3550,7 +3582,13 @@ function ensureAllRoomMenuListeners() {
         if (!menuLastMsgListeners.has(roomId)) {
             attachMenuLastMessageListener(roomId);
         }
+        if (typeof ensureBgCallListener === 'function') {
+            ensureBgCallListener(roomId);
+        }
     });
+    if (typeof updateSidebarCallBadges === 'function') {
+        updateSidebarCallBadges();
+    }
 }
 function restartAllRoomMenuListeners() {
     rooms.forEach((_, roomId) => {
@@ -6753,6 +6791,9 @@ function setupGlobalPresence() {
                         });
                     }
                 } else {
+                    if (currentRoomId) {
+                        getRoomFiles(currentRoomId).forEach(f => { if (f && f.unseen) f.unseen = false; });
+                    }
                     const hadMissed = missedMessageIdsInAttachments.size > 0;
                     missedMessageIdsInAttachments.clear();
                     updateAttBackBadgeUI();
@@ -6822,7 +6863,7 @@ function performDeleteAttachment(item) {
                 for (let i = 0; i < sortedItems.length; i++) {
                     const it = sortedItems[i];
                     const card = document.createElement('div');
-                    card.className = `att-card ${it.dir === 'in' ? 'incoming' : 'outgoing'}${it.pinned ? ' pinned' : ''}${it.status === 'remote' ? ' remote' : ''}`;
+                    card.className = `att-card ${it.dir === 'in' ? 'incoming' : 'outgoing'}${it.pinned ? ' pinned' : ''}${it.status === 'remote' ? ' remote' : ''}${it.unseen ? ' unseen' : ''}`;
                     card.dataset.fileId = it.id;
                     if (it.url && it.mime && it.mime.startsWith('image/')) {
                         const img = document.createElement('img');
@@ -6861,7 +6902,17 @@ function performDeleteAttachment(item) {
                     }
                     const nameEl = document.createElement('div');
                     nameEl.className = 'att-name';
-                    nameEl.textContent = it.name;
+                    if (it.unseen) {
+                        const uDot = document.createElement('span');
+                        uDot.className = 'att-unseen-dot';
+                        uDot.title = 'Новое непросмотренное вложение';
+                        nameEl.appendChild(uDot);
+                        const txtSpan = document.createElement('span');
+                        txtSpan.textContent = it.name;
+                        nameEl.appendChild(txtSpan);
+                    } else {
+                        nameEl.textContent = it.name;
+                    }
                     const subEl = document.createElement('div');
                     subEl.className = 'att-sub';
                     subEl.textContent = formatAttSub(it);
@@ -7123,9 +7174,11 @@ del.addEventListener('click', () => {
                                     enc: Boolean(cryptoKey),
                                     sha256: meta.sha256 || null,
                                     verified: undefined,
-                                    cached: false
+                                    cached: false,
+                                    unseen: !isAttachmentsOpen
                                 });
                                 added = true;
+                                if (!isAttachmentsOpen) unreadAttachments++;
                             }
                             if (added) {
                                 if (isAttachmentsOpen) renderAttachmentsList();
@@ -7157,6 +7210,7 @@ del.addEventListener('click', () => {
                             item.progress = 0;
                             item.enc = Boolean(msg.enc);
                             item.sha256 = msg.sha256 || item.sha256 || null;
+                            if (!isAttachmentsOpen) item.unseen = true;
                             if (!existingItem) getRoomFiles(currentRoomId).push(item);
                             p2pIncomingBuffers.set(msg.id, {
                                 meta: msg, chunks: [], received: 0, item, roomId: currentRoomId,
@@ -8014,6 +8068,68 @@ ensureAllRoomMenuListeners()
             const callPeers = new Map(); // peerId -> { pc, stream, pendingCandidates, makingOffer }
             let callRemoteParticipants = new Map(); // peerId -> stateObj
             let callRejectedForKey = '';
+            let incomingCallTargetRoomId = null;
+            const bgCallListeners = new Map(); // roomId -> { ref, onValue }
+            const bgActiveCallsByRoom = new Map(); // roomId -> Map<peerId, state>
+
+            function updateSidebarCallBadges() {
+                document.querySelectorAll('.room-item[data-room-id]').forEach(el => {
+                    const rid = el.dataset.roomId;
+                    const activeMap = bgActiveCallsByRoom.get(rid);
+                    const hasCall = Boolean(activeMap && activeMap.size > 0);
+                    let badge = el.querySelector('.room-call-badge');
+                    if (hasCall && !badge) {
+                        badge = document.createElement('span');
+                        badge.className = 'room-call-badge';
+                        badge.title = 'Идёт звонок';
+                        badge.innerHTML = '<i class="fas fa-phone"></i>';
+                        const actions = el.querySelector('.room-actions');
+                        if (actions) el.insertBefore(badge, actions);
+                        else el.appendChild(badge);
+                    } else if (!hasCall && badge) {
+                        badge.remove();
+                    }
+                });
+            }
+            function pickIncomingCallInfo() {
+                if (callInProgress) return null;
+                if (callStateRoomId === currentRoomId && callRemoteParticipants.size > 0) {
+                    return {
+                        roomId: currentRoomId,
+                        peers: Array.from(callRemoteParticipants.keys()).sort()
+                    };
+                }
+                for (const [rid, peersMap] of bgActiveCallsByRoom.entries()) {
+                    if (rid !== currentRoomId && peersMap && peersMap.size > 0) {
+                        return {
+                            roomId: rid,
+                            peers: Array.from(peersMap.keys()).sort()
+                        };
+                    }
+                }
+                return null;
+            }
+            function ensureBgCallListener(roomId) {
+                if (!roomId || bgCallListeners.has(roomId)) return;
+                const ref = db.ref(`rooms/${roomId}/callState`);
+                const onValue = (snap) => {
+                    const val = snap.val() || {};
+                    const nextMap = new Map();
+                    Object.entries(val).forEach(([uid, st]) => {
+                        if (!uid || uid === userId || !st) return;
+                        nextMap.set(uid, st);
+                    });
+                    if (nextMap.size > 0) {
+                        bgActiveCallsByRoom.set(roomId, nextMap);
+                    } else {
+                        bgActiveCallsByRoom.delete(roomId);
+                    }
+                    updateSidebarCallBadges();
+                    updateCallButtonsUI();
+                };
+                ref.on('value', onValue);
+                bgCallListeners.set(roomId, { ref, onValue });
+            }
             let callAudioCtx = null;
             let ringtoneTimer = null;
             function getCallAudioCtx() {
@@ -8196,23 +8312,28 @@ ensureAllRoomMenuListeners()
                 if (callFlipCamBtn) {
                     callFlipCamBtn.classList.toggle('show', Boolean(callInProgress && callCamOn && callCanSwitchCamera));
                 }
-                const sessionKey = `${callStateRoomId || ''}:${Array.from(callRemoteParticipants.keys()).sort().join(',')}`;
-                if (!callInProgress && remoteCount > 0 && callStateRoomId === currentRoomId && callRejectedForKey !== sessionKey) {
+                const inc = pickIncomingCallInfo();
+                const sessionKey = inc ? `${inc.roomId}:${inc.peers.join(',')}` : '';
+                if (!callInProgress && inc && callRejectedForKey !== sessionKey) {
+                    incomingCallTargetRoomId = inc.roomId;
                     if (incomingCallTitle) {
-                        const rInfo = rooms.get(currentRoomId);
+                        const rInfo = rooms.get(inc.roomId);
                         incomingCallTitle.textContent = (rInfo && rInfo.name) ? `Звонок: ${rInfo.name}` : 'Входящий звонок';
                     }
                     if (incomingCallSub) {
-                        incomingCallSub.textContent = remoteCount > 1
-                            ? `В звонке ${remoteCount} уч. • P2P аудио / видео`
+                        const cnt = inc.peers.length;
+                        incomingCallSub.textContent = cnt > 1
+                            ? `В звонке ${cnt} уч. • P2P аудио / видео`
                             : 'P2P аудио / видео';
                     }
                     if (incomingCallBanner) incomingCallBanner.classList.add('show');
                     startIncomingRingtone();
                 } else {
+                    incomingCallTargetRoomId = null;
                     if (incomingCallBanner) incomingCallBanner.classList.remove('show');
                     stopIncomingRingtone();
                 }
+                if (typeof updateSidebarCallBadges === 'function') updateSidebarCallBadges();
             }
 
             function renderCallTile(peerId, isLocal, stream, meta) {
@@ -8771,10 +8892,17 @@ ensureAllRoomMenuListeners()
             }
 
             if (callBtn) callBtn.addEventListener('click', () => joinCall());
-            if (acceptCallBtn) acceptCallBtn.addEventListener('click', () => joinCall());
+            if (acceptCallBtn) acceptCallBtn.addEventListener('click', async () => {
+                const targetRid = incomingCallTargetRoomId;
+                if (targetRid && targetRid !== currentRoomId && typeof switchRoom === 'function') {
+                    await switchRoom(targetRid);
+                }
+                joinCall();
+            });
             function dismissIncomingCallBanner() {
                 stopIncomingRingtone();
-                callRejectedForKey = `${callStateRoomId || ''}:${Array.from(callRemoteParticipants.keys()).sort().join(',')}`;
+                const inc = pickIncomingCallInfo();
+                callRejectedForKey = inc ? `${inc.roomId}:${inc.peers.join(',')}` : '';
                 if (incomingCallBanner) {
                     incomingCallBanner.classList.remove('show', 'swiping');
                     incomingCallBanner.style.transform = '';
