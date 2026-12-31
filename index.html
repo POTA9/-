@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
    
     <title>Кефир</title>
@@ -1267,7 +1267,7 @@ html, body {
     font-size: 1rem;
     max-width: 100%; /* Важно! */
     width: fit-content;
-    min-width: 148px;
+    min-width: 0;
     box-sizing: border-box;
 }
 
@@ -1276,7 +1276,7 @@ html, body {
     .message {
         max-width: 100%;
         width: fit-content;
-        min-width: 140px;
+        min-width: 0;
     }
 }
 @keyframes slideDown {
@@ -2781,6 +2781,498 @@ a,
         }
 
 
+    
+        /* ===== Комплексный фикс адаптации (масштаб шрифта, узкие и низкие экраны, safe-area) ===== */
+        html, body {
+            overscroll-behavior: none;
+            max-width: 100%;
+        }
+
+        .app {
+            min-width: 0;
+            max-width: 100%;
+            width: 100%;
+        }
+
+        .main {
+            flex: 1 1 0%;
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        /* Поле ввода: input обязан сжиматься (min-width: 0; width: 0) при любом размере шрифта */
+        .input-area {
+            box-sizing: border-box;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            flex-direction: column;
+            height: auto;
+            min-height: 0;
+            padding: 10px 16px;
+            padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+            padding-left: calc(12px + env(safe-area-inset-left, 0px));
+            padding-right: calc(12px + env(safe-area-inset-right, 0px));
+            margin-bottom: 0 !important;
+            gap: 8px;
+        }
+
+        .input-row {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            gap: 10px;
+        }
+
+        .input-area input,
+        #messageInput {
+            flex: 1 1 0%;
+            min-width: 0;
+            width: 0;
+            max-width: 100%;
+            height: auto;
+            min-height: 44px;
+            padding: 10px 16px;
+            line-height: 1.3;
+            font-size: max(1rem, 16px);
+        }
+
+        .attach-btn,
+        .send-btn {
+            flex: 0 0 auto;
+            flex-shrink: 0;
+        }
+
+        /* Не ломаем размеры иконок на всех кнопках touch-устройств */
+        @media (hover: none) and (pointer: coarse) {
+            input, textarea {
+                font-size: max(1rem, 16px) !important;
+            }
+            button {
+                font-size: revert;
+            }
+        }
+
+        /* Панели ответа и редактирования не выдавливают кнопку закрытия */
+        .reply-panel,
+        .edit-panel {
+            min-width: 0;
+            max-width: 100%;
+            box-sizing: border-box;
+            gap: 8px;
+            margin-bottom: 0;
+        }
+
+        .reply-panel-content,
+        .edit-panel-content {
+            min-width: 0;
+            flex: 1 1 0%;
+            overflow: hidden;
+        }
+
+        .close-reply-btn {
+            flex-shrink: 0;
+        }
+
+        /* Шапка чата: автовысота при увеличенном шрифте, кнопки не вылетают */
+        .chat-header {
+            height: auto;
+            min-height: var(--header-height);
+            padding: 8px 16px;
+            padding-top: calc(8px + env(safe-area-inset-top, 0px));
+            padding-left: calc(12px + env(safe-area-inset-left, 0px));
+            padding-right: calc(12px + env(safe-area-inset-right, 0px));
+            gap: 10px;
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .chat-header-left {
+            min-width: 0;
+            flex: 1 1 0%;
+            gap: 8px;
+        }
+
+        .menu-toggle {
+            flex-shrink: 0;
+        }
+
+        .chat-header-info {
+            min-width: 0;
+            flex: 1 1 0%;
+            overflow: hidden;
+        }
+
+        .chat-header-info h3 {
+            line-height: 1.25;
+            margin-bottom: 2px;
+        }
+
+        .chat-header-info p {
+            min-width: 0;
+            flex-wrap: wrap;
+            row-gap: 4px;
+            overflow: hidden;
+        }
+
+        .chat-header-actions {
+            flex: 0 0 auto;
+            flex-shrink: 0;
+            gap: 6px;
+        }
+
+        /* Сайдбар */
+        .sidebar {
+            max-width: min(85vw, 320px);
+            padding-top: env(safe-area-inset-top, 0px);
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        .global-status {
+            flex-wrap: wrap;
+            min-width: 0;
+        }
+
+        .room-item {
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .room-info {
+            flex: 1 1 0%;
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        .room-name {
+            min-width: 0;
+            align-items: baseline;
+        }
+
+        .room-name span:first-child {
+            flex: 1 1 0%;
+            min-width: 0;
+        }
+
+        .room-time {
+            flex-shrink: 0;
+        }
+
+        .room-actions {
+            flex-shrink: 0;
+        }
+
+        /* Сообщения: перенос длинных строк и защита от вылета при большом шрифте */
+        .messages-container {
+            min-width: 0;
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+
+        .message-content {
+            min-width: 0;
+            max-width: min(75%, 100%);
+        }
+
+        .message {
+            min-width: 0;
+            max-width: 100%;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+        .message-text {
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+        .message-time {
+            flex-wrap: wrap;
+            white-space: normal;
+        }
+
+        .reply-quote {
+            min-width: 0;
+            max-width: 100%;
+            overflow: hidden;
+        }
+
+        .load-more-btn {
+            max-width: 100%;
+            flex-wrap: wrap;
+            justify-content: center;
+            text-align: center;
+        }
+
+        /* Закреплённая панель и мини-бар звонка */
+        .pinned-bar-wrap,
+        .pinned-bar,
+        .pinned-bar-left,
+        .pinned-bar-body,
+        .call-mini-bar,
+        .call-mini-bar-left {
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .pinned-bar-body,
+        .call-mini-bar-left {
+            flex: 1 1 0%;
+            overflow: hidden;
+        }
+
+        #callMiniText {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            min-width: 0;
+        }
+
+        /* Панель вложений P2P */
+        .attachments-panel {
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .att-topbar {
+            flex-wrap: wrap;
+            min-width: 0;
+            padding-top: calc(12px + env(safe-area-inset-top, 0px));
+        }
+
+        .att-topbar-left {
+            min-width: 0;
+            flex: 1 1 auto;
+        }
+
+        .att-title {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .att-send-zone {
+            min-width: 0;
+        }
+
+        .att-cache-meter {
+            min-width: min(190px, 100%);
+        }
+
+        .att-pick-btn {
+            max-width: 100%;
+            white-space: normal;
+            text-align: center;
+            justify-content: center;
+        }
+
+        .att-subtabs {
+            flex-wrap: wrap;
+            min-width: 0;
+        }
+
+        .att-subtab {
+            min-width: 0;
+            flex: 1 1 auto;
+            max-width: none;
+        }
+
+        .att-list {
+            min-width: 0;
+            padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        }
+
+        .att-card {
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .att-meta {
+            flex: 1 1 0%;
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        .att-actions {
+            flex-shrink: 0;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        /* Модальные окна, уведомления и звонок */
+        .confirm-content,
+        .qr-modal-content {
+            max-height: calc(100dvh - 32px);
+            overflow-y: auto;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+        .confirm-buttons {
+            flex-wrap: wrap;
+        }
+
+        .confirm-btn {
+            min-width: min(110px, 100%);
+        }
+
+        .qr-code-box {
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+
+        .notification {
+            top: calc(16px + env(safe-area-inset-top, 0px));
+            white-space: normal;
+            text-align: center;
+            overflow-wrap: anywhere;
+            max-width: calc(100vw - 24px);
+        }
+
+        .incoming-call-banner {
+            top: calc(12px + env(safe-area-inset-top, 0px));
+            max-width: calc(100vw - 24px);
+        }
+
+        .call-controls {
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        @media (max-width: 768px) {
+            .chat-header {
+                min-height: 58px;
+                height: auto;
+                padding: 8px 10px;
+                padding-top: calc(8px + env(safe-area-inset-top, 0px));
+            }
+            .message-content {
+                max-width: 88%;
+            }
+            .input-area {
+                padding: 8px 10px;
+                padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+            }
+            .input-row {
+                gap: 8px;
+            }
+            .input-area input,
+            #messageInput {
+                min-height: 42px;
+                padding: 8px 14px;
+            }
+            .attach-btn,
+            .send-btn {
+                width: 42px;
+                height: 42px;
+                min-width: 42px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .message-content {
+                max-width: 92%;
+            }
+            .input-area {
+                padding: 7px 8px;
+                padding-bottom: calc(7px + env(safe-area-inset-bottom, 0px));
+            }
+            .input-row {
+                gap: 6px;
+            }
+            .input-area input,
+            #messageInput {
+                min-height: 40px;
+                padding: 7px 12px;
+            }
+            .attach-btn,
+            .send-btn {
+                width: 40px;
+                height: 40px;
+                min-width: 40px;
+                font-size: 1rem;
+            }
+            .att-card {
+                flex-wrap: wrap;
+            }
+            .att-actions {
+                width: 100%;
+                justify-content: flex-end;
+            }
+        }
+
+        @media (max-width: 360px) {
+            .chat-header-call-btn {
+                padding: 7px 9px;
+            }
+            .chat-header-qr-btn {
+                padding: 6px 8px;
+            }
+            .attach-btn,
+            .send-btn {
+                width: 38px;
+                height: 38px;
+                min-width: 38px;
+            }
+            .call-ctrl-btn {
+                width: 48px;
+                height: 48px;
+            }
+            .call-ctrl-btn.hangup {
+                width: 54px;
+                height: 54px;
+            }
+        }
+
+        @media (max-height: 500px) and (orientation: landscape) {
+            .chat-header {
+                min-height: 48px;
+                height: auto;
+                padding-top: 6px;
+                padding-bottom: 6px;
+            }
+            .input-area {
+                padding: 6px 10px;
+                padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+            }
+            .input-area input,
+            #messageInput {
+                min-height: 38px;
+                padding: 6px 12px;
+            }
+            .attach-btn,
+            .send-btn {
+                width: 38px;
+                height: 38px;
+                min-width: 38px;
+            }
+            .call-tile.is-local.has-video {
+                width: 84px;
+                height: 112px;
+            }
+        }
+
+    
+        .kefir-logo-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            flex-shrink: 0;
+            background: rgba(93, 78, 240, 0.15);
+            border: 1px solid rgba(155, 142, 255, 0.25);
+            border-radius: 14px;
+            padding: 5px;
+        }
+        .kefir-logo-badge svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
     </style>
     <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
@@ -2796,7 +3288,7 @@ a,
         <!-- Боковая панель -->
         <div class="sidebar" id="sidebar">
             <div class="sidebar-header">
-                <h2><i class="fas fa-lock"></i> Кефир</h2>
+                <h2><span class="kefir-logo-badge" aria-hidden="true"><svg viewBox="28 24 52 62" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M34,30 L74,30 L68.5,76.5 C68.2,79.1 66.0,81 63.4,81 L44.6,81 C42.0,81 39.8,79.1 39.5,76.5 Z" fill="#5d4ef0" fill-opacity="0.35" stroke="#9b8eff" stroke-width="2.5"/><path d="M37.8,42 C43.5,40.2 48.5,43.8 54,42 C59.5,40.2 64.5,43.5 70.2,42 L66.2,74.8 C66.0,76.6 64.5,78 62.7,78 L45.3,78 C43.5,78 42.0,76.6 41.8,74.8 Z" fill="#f4f6ff"/><path d="M37.8,42 C43.5,39.5 48.5,44.2 54,42 C59.5,39.8 64.5,44.0 70.2,42 C64.5,40.8 59.5,38.8 54,39.8 C48.5,40.8 43.5,39.2 37.8,42 Z" fill="#ffffff"/><path d="M41.5,35 L44.5,35 L46.2,73 L43.5,73 Z" fill="#ffffff" fill-opacity="0.4"/><path d="M34,30 L74,30" stroke="#c7c2ff" stroke-width="2.2" stroke-linecap="round"/></svg></span> Кефир</h2>
                 <div class="global-status" id="globalStatus">
                     <span class="global-online" id="globalOnlineCount">
                         <i class="fas fa-circle"></i> <span id="onlineCount">0</span> онлайн
@@ -2948,7 +3440,7 @@ a,
                     </button>
                 </div>
                 
-                <div style="display: flex; width: 100%; gap: 12px;">
+                <div class="input-row">
                     <input type="text" id="messageInput" placeholder="Введите сообщение..." autocomplete="off">
                     <button class="attach-btn" id="attachBtn" type="button" title="Вложения P2P (напрямую без Firebase)">
                         <i class="fas fa-paperclip"></i>
@@ -6348,6 +6840,7 @@ function setupGlobalPresence() {
             const p2pOnlinePeerIds = new Set();
             const p2pRetryTimers = new Map();
             const p2pRetryCounts = new Map();
+            const p2pDisconnectTimers = new Map();
             const P2P_CHUNK_SIZE = 16384; // 16 KB safe WebRTC chunk
             const P2P_CACHE_DB = 'kefir_p2p_cache_v1';
             const P2P_CACHE_STORE = 'files';
@@ -7027,16 +7520,39 @@ del.addEventListener('click', () => {
             function closeP2PPeer(peerId) {
                 const p = p2pPeers.get(peerId);
                 if (!p) return;
+                const dt = p2pDisconnectTimers.get(peerId);
+                if (dt) { clearTimeout(dt); p2pDisconnectTimers.delete(peerId); }
                 p.pendingCandidates = [];
                 try { if (p.dc) p.dc.close(); } catch (_) {}
                 try { if (p.pc) p.pc.close(); } catch (_) {}
                 p2pPeers.delete(peerId);
+                // Прерываем незавершённые входящие загрузки от отключившегося пира
+                let abortedAny = false;
+                for (const [fid, buf] of Array.from(p2pIncomingBuffers.entries())) {
+                    if (buf && buf.item && buf.item.peerId === peerId) {
+                        p2pIncomingBuffers.delete(fid);
+                        p2pRequestedSyncIds.delete(fid);
+                        buf.item.progress = 0;
+                        if (Array.isArray(buf.item.peerIds) && buf.item.peerIds.some(pid => pid !== peerId)) {
+                            buf.item.status = 'remote';
+                        } else {
+                            buf.item._aborted = true;
+                        }
+                        abortedAny = true;
+                    }
+                }
                 // Убираем отключившегося пира из списка держателей ещё не скачанных файлов
                 if (currentRoomId) {
                     const list = getRoomFiles(currentRoomId);
-                    let changed = false;
+                    let changed = abortedAny;
                     for (let i = list.length - 1; i >= 0; i--) {
                         const it = list[i];
+                        if (it._aborted) {
+                            if (it.url) { try { URL.revokeObjectURL(it.url); } catch (_) {} }
+                            list.splice(i, 1);
+                            changed = true;
+                            continue;
+                        }
                         if (it.status === 'remote' && Array.isArray(it.peerIds)) {
                             it.peerIds = it.peerIds.filter(pid => pid !== peerId);
                             if (it.peerIds.length === 0) {
@@ -7083,6 +7599,8 @@ del.addEventListener('click', () => {
                     p2pRetryTimers.forEach(t => clearTimeout(t));
                     p2pRetryTimers.clear();
                     p2pRetryCounts.clear();
+                    p2pDisconnectTimers.forEach(t => clearTimeout(t));
+                    p2pDisconnectTimers.clear();
                 }
                 if (!keepAttachmentsOpen && isAttachmentsOpen) setAttachmentsView(false);
                 updateP2PStatusUI();
@@ -7336,37 +7854,52 @@ del.addEventListener('click', () => {
                         sendP2PSignal(roomId, peerId, { cand: e.candidate.toJSON() });
                     }
                 };
-                pc.onconnectionstatechange = () => {
-                    const st = pc.connectionState;
-                    if (st === 'connected') {
+                const scheduleP2PRetry = () => {
+                    closeP2PPeer(peerId);
+                    if (currentRoomId === roomId && p2pOnlinePeerIds.has(peerId)) {
+                        const attempts = p2pRetryCounts.get(peerId) || 0;
+                        if (attempts < 5) {
+                            p2pRetryCounts.set(peerId, attempts + 1);
+                            const prevT = p2pRetryTimers.get(peerId);
+                            if (prevT) clearTimeout(prevT);
+                            const delay = Math.min(8000, 1500 * (attempts + 1));
+                            p2pRetryTimers.set(peerId, setTimeout(() => {
+                                p2pRetryTimers.delete(peerId);
+                                if (currentRoomId === roomId && p2pOnlinePeerIds.has(peerId) && !p2pPeers.has(peerId)) {
+                                    ensureP2PPeer(roomId, peerId);
+                                }
+                            }, delay));
+                        }
+                    }
+                };
+                const handleConnState = (st) => {
+                    if (st === 'connected' || st === 'completed') {
+                        const dt = p2pDisconnectTimers.get(peerId);
+                        if (dt) { clearTimeout(dt); p2pDisconnectTimers.delete(peerId); }
                         p2pRetryCounts.delete(peerId);
                         const rt = p2pRetryTimers.get(peerId);
                         if (rt) { clearTimeout(rt); p2pRetryTimers.delete(peerId); }
                         updateP2PStatusUI();
-                    } else if (st === 'failed' || st === 'closed') {
-                        closeP2PPeer(peerId);
-                        if (currentRoomId === roomId && p2pOnlinePeerIds.has(peerId)) {
-                            const attempts = p2pRetryCounts.get(peerId) || 0;
-                            if (attempts < 5) {
-                                p2pRetryCounts.set(peerId, attempts + 1);
-                                const prevT = p2pRetryTimers.get(peerId);
-                                if (prevT) clearTimeout(prevT);
-                                const delay = Math.min(8000, 1500 * (attempts + 1));
-                                p2pRetryTimers.set(peerId, setTimeout(() => {
-                                    p2pRetryTimers.delete(peerId);
-                                    if (currentRoomId === roomId && p2pOnlinePeerIds.has(peerId) && !p2pPeers.has(peerId)) {
-                                        ensureP2PPeer(roomId, peerId);
-                                    }
-                                }, delay));
-                            }
+                    } else if (st === 'disconnected') {
+                        updateP2PStatusUI();
+                        if (!p2pDisconnectTimers.has(peerId)) {
+                            p2pDisconnectTimers.set(peerId, setTimeout(() => {
+                                p2pDisconnectTimers.delete(peerId);
+                                const cur = p2pPeers.get(peerId);
+                                if (!cur || cur.pc !== pc) return;
+                                if (pc.connectionState === 'disconnected' || pc.iceConnectionState === 'disconnected') {
+                                    scheduleP2PRetry();
+                                }
+                            }, 4000));
                         }
+                    } else if (st === 'failed' || st === 'closed') {
+                        scheduleP2PRetry();
                     } else {
                         updateP2PStatusUI();
                     }
                 };
-                pc.oniceconnectionstatechange = () => {
-                    updateP2PStatusUI();
-                };
+                pc.onconnectionstatechange = () => handleConnState(pc.connectionState);
+                pc.oniceconnectionstatechange = () => handleConnState(pc.iceConnectionState);
                 if (isOfferer) {
                     const dc = pc.createDataChannel('kefir-files', { ordered: true });
                     entry.dc = dc;
@@ -7549,7 +8082,14 @@ del.addEventListener('click', () => {
                     setTimeout(done, 500);
                 });
                 let offset = 0;
+                let sentToAny = false;
+                let transferBroken = false;
                 while (offset < file.size) {
+                    const activeCh = channels.filter(({ dc }) => dc.readyState === 'open');
+                    if (!activeCh.length) {
+                        transferBroken = true;
+                        break;
+                    }
                     const slice = file.slice(offset, offset + P2P_CHUNK_SIZE);
                     const ab = await slice.arrayBuffer();
                     let payload = new Uint8Array(ab);
@@ -7558,10 +8098,21 @@ del.addEventListener('click', () => {
                     packet[0] = idBytes.length;
                     packet.set(idBytes, 1);
                     packet.set(payload, 1 + idBytes.length);
-                    for (const { dc } of channels) {
+                    let chunkSent = false;
+                    for (const { dc } of activeCh) {
                         if (dc.readyState !== 'open') continue;
                         await waitBuffer(dc);
-                        if (dc.readyState === 'open') dc.send(packet.buffer);
+                        if (dc.readyState === 'open') {
+                            try {
+                                dc.send(packet.buffer);
+                                chunkSent = true;
+                                sentToAny = true;
+                            } catch (_) {}
+                        }
+                    }
+                    if (!chunkSent) {
+                        transferBroken = true;
+                        break;
                     }
                     offset += ab.byteLength;
                     const prog = file.size > 0 ? Math.min(1, offset / file.size) : 1;
@@ -7570,7 +8121,12 @@ del.addEventListener('click', () => {
                         patchAttachmentProgress(fileId, prog, formatAttSub(item));
                     }
                 }
-                await sendP2PJson(channels, { t: 'file-end', id: fileId, sha256 }, useEnc);
+                const endChannels = channels.filter(({ dc }) => dc.readyState === 'open');
+                if (!transferBroken && endChannels.length > 0) {
+                    await sendP2PJson(endChannels, { t: 'file-end', id: fileId, sha256 }, useEnc);
+                } else {
+                    transferBroken = true;
+                }
                 item.progress = 1;
                 item.status = 'done';
                 item.cached = await saveP2PFileToCache({
@@ -7580,7 +8136,11 @@ del.addEventListener('click', () => {
                 });
                 if (isAttachmentsOpen) renderAttachmentsList();
                 updateP2PStatusUI();
-                showStatus(`${useEnc ? '🔒' : '✅'} Отправлено по P2P: ${meta.name}`);
+                if (transferBroken || !sentToAny) {
+                    showStatus(`⚠ P2P оборвался — файл сохранён в кэш: ${meta.name}`, true);
+                } else {
+                    showStatus(`${useEnc ? '🔒' : '✅'} Отправлено по P2P: ${meta.name}`);
+                }
             }
 
             if (attachBtn) {
@@ -8413,7 +8973,24 @@ ensureAllRoomMenuListeners()
                 if (callStatusText) {
                     if (!callInProgress) callStatusText.textContent = 'Не в звонке';
                     else if (remoteCount === 0) callStatusText.textContent = 'Ожидание собеседника...';
-                    else callStatusText.textContent = `В звонке: ${totalInCall}`;
+                    else {
+                        let connectedPeers = 0;
+                        let brokenPeers = 0;
+                        callPeers.forEach((entry) => {
+                            const st = entry && entry.pc ? entry.pc.connectionState : '';
+                            if (st === 'connected') connectedPeers++;
+                            else if (st === 'disconnected' || st === 'failed') brokenPeers++;
+                        });
+                        if (brokenPeers > 0 && connectedPeers === 0) {
+                            callStatusText.textContent = 'Потеряно P2P-соединение...';
+                        } else if (brokenPeers > 0) {
+                            callStatusText.textContent = `В звонке: ${totalInCall} (переподключение ${brokenPeers})`;
+                        } else if (connectedPeers < callPeers.size) {
+                            callStatusText.textContent = `Подключение P2P... (${totalInCall})`;
+                        } else {
+                            callStatusText.textContent = `В звонке: ${totalInCall}`;
+                        }
+                    }
                 }
                 if (callMuteBtn) {
                     callMuteBtn.classList.toggle('off', callMuted);
@@ -8717,7 +9294,18 @@ ensureAllRoomMenuListeners()
                 pc.onconnectionstatechange = () => {
                     if (pc.connectionState === 'failed') {
                         showStatus('Проблема P2P-соединения звонка (возможно нужен TURN)', true);
+                        try {
+                            if (typeof pc.restartIce === 'function' && !entry.iceRestartTried) {
+                                entry.iceRestartTried = true;
+                                pc.restartIce();
+                            }
+                        } catch (_) {}
+                    } else if (pc.connectionState === 'connected') {
+                        entry.iceRestartTried = false;
                     }
+                    updateCallButtonsUI();
+                };
+                pc.oniceconnectionstatechange = () => {
                     updateCallButtonsUI();
                 };
 
@@ -9265,6 +9853,33 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('focus', () => {
     clearTabTitleIndicator();
     syncGlobalPresenceState();
+});
+
+window.addEventListener('offline', () => {
+    if (typeof updateP2PStatusUI === 'function') updateP2PStatusUI();
+    if (typeof updateCallButtonsUI === 'function') updateCallButtonsUI();
+    if (currentRoomId && ((typeof isAttachmentsOpen !== 'undefined' && isAttachmentsOpen) || (typeof callInProgress !== 'undefined' && callInProgress))) {
+        showStatus('Нет подключения к сети — P2P приостановлен', true);
+    }
+});
+
+window.addEventListener('online', () => {
+    try { db.goOnline(); } catch (_) {}
+    syncGlobalPresenceState(true);
+    syncLatestMessagesOnWake();
+    if (currentRoomId && p2pOnlinePeerIds.size > 0) {
+        initP2PSignaling(currentRoomId);
+        p2pOnlinePeerIds.forEach((pid) => {
+            const ex = p2pPeers.get(pid);
+            const st = ex && ex.pc ? ex.pc.connectionState : '';
+            if (!ex || st === 'failed' || st === 'closed' || st === 'disconnected') {
+                if (ex) closeP2PPeer(pid);
+                ensureP2PPeer(currentRoomId, pid);
+            }
+        });
+    }
+    if (typeof updateP2PStatusUI === 'function') updateP2PStatusUI();
+    if (typeof updateCallButtonsUI === 'function') updateCallButtonsUI();
 });
 
         })();
